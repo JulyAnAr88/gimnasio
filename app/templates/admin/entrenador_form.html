@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if entrenador else 'Nuevo' }} Entrenador{% endblock %}
+{% block page_title %}Entrenadores{% endblock %}
+{% block content %}
+<h3 class="mb-4">{{ 'Editar' if entrenador else 'Nuevo' }} entrenador</h3>
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Nombre *</label>
+            <input type="text" name="nombre" class="form-control" value="{{ entrenador.nombre if entrenador else '' }}" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Apellido *</label>
+            <input type="text" name="apellido" class="form-control" value="{{ entrenador.apellido if entrenador else '' }}" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">DNI</label>
+            <input type="text" name="dni" class="form-control" value="{{ entrenador.dni if entrenador else '' }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Teléfono</label>
+            <input type="text" name="telefono" class="form-control" value="{{ entrenador.telefono if entrenador else '' }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control" value="{{ entrenador.email if entrenador else '' }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Especialidad</label>
+            <input type="text" name="especialidad" class="form-control" list="especialidades"
+                   value="{{ entrenador.especialidad if entrenador else '' }}" placeholder="Boxeo, Zumba...">
+            <datalist id="especialidades">
+                {% for esp in especialidades %}
+                <option value="{{ esp }}"></option>
+                {% endfor %}
+            </datalist>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Notas</label>
+            <textarea name="notas" class="form-control" rows="2">{{ entrenador.notas if entrenador else '' }}</textarea>
+        </div>
+        <div class="col-12">
+            <label class="form-label d-block">Actividades a cargo</label>
+            {% if actividades %}
+            <div class="row row-cols-1 row-cols-md-3 g-1">
+                {% for a in actividades %}
+                <div class="col">
+                    {% set seleccionada = entrenador and a.id_entrenador == entrenador.id %}
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="actividades" value="{{ a.id }}"
+                               id="act_{{ a.id }}" {{ 'checked' if seleccionada }}>
+                        <label class="form-check-label" for="act_{{ a.id }}">
+                            {{ a.nombre }} <span class="text-muted small">· {{ a.disciplina or 'sin disciplina' }}</span>
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Todavía no hay actividades cargadas.
+                <a href="{{ url_for('activities.nueva') }}">Crear una</a>.</p>
+            {% endif %}
+        </div>
+        <div class="col-12">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="activo" id="activo"
+                       {{ 'checked' if not entrenador or entrenador.activo }}>
+                <label class="form-check-label" for="activo">Activo</label>
+            </div>
+        </div>
+        <div class="col-12">
+            <button class="btn btn-primary">Guardar</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('admin.entrenadores') }}">Cancelar</a>
+        </div>
+    </div>
+</form>
+{% endblock %}

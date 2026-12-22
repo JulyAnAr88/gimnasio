@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Rutinas de {{ miembro.nombre_completo() }}{% endblock %}
+{% block content %}
+{% set estilos = {'asignada': 'secondary', 'en_proceso': 'warning', 'completa': 'success'} %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h2 class="mb-1">Rutinas de {{ miembro.nombre_completo() }}</h2>
+        <span class="text-muted">
+            {{ miembro.plan.nombre if miembro.plan else 'sin plan' }} ·
+            elección: <strong>{{ 'mixto' if miembro.es_mixto() else miembro.orientacion_descripcion() }}</strong>
+            {% if miembro.bloqueado_para_rutina %} · <span class="badge bg-info">bloqueada para rutina</span>{% endif %}
+        </span>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.miembros') }}">Socios</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.editar_miembro', miembro_id=miembro.id) }}">Ficha</a>
+        <a class="btn btn-primary" href="{{ url_for('routines.nueva_para_socix', socix_id=miembro.id) }}">
+            <i class="bi bi-plus-lg"></i> Crear rutina
+        </a>
+    </div>
+</div>
+
+{% if miembro.historial_rutinas %}
+<div class="alert alert-success py-2">
+    <i class="bi bi-check2-all"></i> {{ miembro.historial_rutinas|length }} rutina(s) terminada(s) en el historial.
+</div>
+{% endif %}
+
+<div class="card stat-card">
+    <div class="card-header bg-white"><strong><i class="bi bi-clock-history"></i> Historial</strong></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Rutina</th><th>Estado</th><th style="width:150px">Avance</th>
+                        <th>Días</th><th>Creada</th><th>Terminada</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rutinas %}
+                    <tr class="{{ 'table-success' if r.estado == 'completa' }}">
+                        <td>
+                            <strong>{{ r.etiqueta }}</strong>
+                            {% if r.activa %}<span class="badge bg-primary">activa</span>{% endif %}
+                            {% if r.objetivo %}<br><small class="text-muted">{{ r.objetivo }}</small>{% endif %}
+                        </td>
+                        <td><span class="badge bg-{{ estilos.get(r.estado, 'secondary') }}">{{ r.estado|replace('_', ' ') }}</span></td>
+                        <td>
+                            <div class="progress" style="height:6px">
+                                <div class="progress-bar bg-success" style="width: {{ r.progreso() }}%"></div>
+                            </div>
+                            <small class="text-muted">{{ r.progreso() }}%</small>
+                        </td>
+                        <td>{{ r.dias_totales }}</td>
+                        <td>{{ r.fecha_creacion.strftime('%d/%m/%Y') }}</td>
+                        <td>{{ r.fecha_completada.strftime('%d/%m/%Y') if r.fecha_completada else '-' }}</td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('routines.detalle', rutina_id=r.id) }}">Ver</a>
+                            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('routines.editar', rutina_id=r.id) }}">Editar</a>
+                            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('routines.export_pdf_admin', rutina_id=r.id) }}" title="PDF administración">PDF</a>
+                            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('routines.export_pdf_vacia', rutina_id=r.id) }}" title="Planilla vacía">Planilla</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center text-muted">Este socio todavía no tiene rutinas.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

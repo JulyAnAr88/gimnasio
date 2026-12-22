@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Planes{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Planes</h2>
+    <a class="btn btn-primary" href="{{ url_for('admin.nuevo_plan') }}">+ Nuevo plan</a>
+</div>
+<div class="table-responsive">
+    <table class="table table-striped bg-white align-middle">
+        <thead>
+            <tr>
+                <th>Nombre</th><th>Tipo</th><th>Días rutina</th><th>Orientación</th>
+                <th>Mezcla</th><th>Precio</th><th>Duración</th><th>Estado</th><th>Socios</th><th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in planes %}
+            <tr>
+                <td>{{ p.nombre }}</td>
+                <td>{{ p.tipo_plan }}</td>
+                <td>{{ p.dias_rutina }}</td>
+                <td>{{ p.orientacion }}</td>
+                <td>{{ 'Sí' if p.permite_mezclar else 'No' }}</td>
+                <td>{{ p.precio }}</td>
+                <td>{{ p.duracion_dias }} días</td>
+                <td>
+                    {% if p.activo %}<span class="badge bg-success">Activo</span>
+                    {% else %}<span class="badge bg-secondary">Inactivo</span>{% endif %}
+                </td>
+                <td>{{ p.miembros|length }}</td>
+                <td class="text-nowrap">
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.editar_plan', plan_id=p.id) }}">Editar</a>
+                    <form method="post" action="{{ url_for('admin.eliminar_plan', plan_id=p.id) }}" class="d-inline"
+                          onsubmit="return confirm('¿Eliminar el plan {{ p.nombre }}?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-outline-danger">Eliminar</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="text-center text-muted">Sin planes cargados</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

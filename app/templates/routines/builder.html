@@ -1,0 +1,277 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if rutina else 'Nueva' }} Rutina{% endblock %}
+
+{% macro select_ejercicio(name, sel) %}
+<select name="{{ name }}" class="form-select form-select-sm">
+    <option value="">--</option>
+    {% for e in ejercicios %}
+    <option value="{{ e.id }}" {{ 'selected' if sel == e.id }}>{{ e.nombre }}</option>
+    {% endfor %}
+</select>
+{% endmacro %}
+
+{% macro fila_extra(prefix, n, data) %}
+{% set d = (data or {}) %}
+<tr>
+    <td class="text-muted">#{{ n }}</td>
+    <td>{{ select_ejercicio(prefix ~ '_ejercicio_' ~ n, d.id_ejercicio) }}</td>
+    <td><input type="text" inputmode="decimal" name="{{ prefix }}_peso_{{ n }}" class="form-control form-control-sm" value="{{ d.peso or '' }}"></td>
+    <td><input type="number" name="{{ prefix }}_series_{{ n }}" class="form-control form-control-sm" value="{{ d.series or '' }}"></td>
+    <td><input type="text" name="{{ prefix }}_rep_{{ n }}" class="form-control form-control-sm" value="{{ d.repeticiones or '' }}"></td>
+    <td><input type="text" name="{{ prefix }}_descanso_{{ n }}" class="form-control form-control-sm" value="{{ d.descanso or '' }}"></td>
+</tr>
+{% endmacro %}
+
+{% block content %}
+<h2 class="mb-4">{{ 'Editar' if rutina else 'Nueva' }} Rutina{% if miembro %} · {{ miembro.nombre_completo() }}{% endif %}</h2>
+
+{% if es_socix and miembro %}
+<div class="alert alert-warning" role="alert">
+    <h5 class="alert-heading mb-2"><i class="bi bi-heart-pulse"></i> Ficha médica de {{ miembro.nombre_completo() }}</h5>
+    {% set condiciones = miembro.condiciones_activas() %}
+    {% if condiciones %}
+    <ul class="mb-2">
+        {% for c in condiciones %}
+        <li>
+            <strong>{{ c.condicion.nombre }}</strong>
+            {% if c.condicion.categoria %}· {{ c.condicion.categoria }}{% endif %}
+            {% if c.severidad %}· severidad {{ c.severidad }}{% endif %}
+            {% if c.condicion.contraindicaciones %}<br><small class="text-muted">{{ c.condicion.contraindicaciones }}</small>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mb-2">Sin condiciones médicas registradas.</p>
+    {% endif %}
+    {% if miembro.alergias %}
+    <p class="mb-1"><strong>Alergias:</strong>
+        {% for a in miembro.alergias if a.activa %}{{ a.descripcion }}{{ ', ' if not loop.last }}{% endfor %}</p>
+    {% endif %}
+    {% if miembro.medicamentos %}
+    <p class="mb-1"><strong>Medicamentos:</strong>
+        {% for m in miembro.medicamentos if m.activa %}{{ m.nombre }}{{ ', ' if not loop.last }}{% endfor %}</p>
+    {% endif %}
+    {% if miembro.observaciones_medicas %}<p class="mb-1"><strong>Observaciones:</strong> {{ miembro.observaciones_medicas }}</p>{% endif %}
+    <p class="mb-0">
+        <strong>Apto físico:</strong> {{ 'Sí' if miembro.apto_fisico else 'No' }}
+        {% if miembro.fecha_apto_fisico %} ({{ miembro.fecha_apto_fisico }}){% endif %}
+        {% if miembro.contacto_emergencia_nombre %}
+        · <strong>Emergencia:</strong> {{ miembro.contacto_emergencia_nombre }} {{ miembro.contacto_emergencia_telefono or '' }}
+        {% endif %}
+    </p>
+</div>
+{% endif %}
+
+{% set anteriores = (miembro.rutinas|rejectattr('es_template')|list
+                     if miembro else [])|sort(attribute='fecha_creacion', reverse=true) %}
+{% if es_socix and miembro %}
+<div class="alert alert-secondary" role="alert">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+        <h5 class="alert-heading mb-0"><i class="bi bi-clock-history"></i> Rutinas anteriores</h5>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('routines.historial_socix', socix_id=miembro.id) }}">Ver historial</a>
+    </div>
+    {% if anteriores %}
+    <ul class="mb-0 small">
+        {% for r in anteriores %}
+        <li>
+            <a href="{{ url_for('routines.detalle', rutina_id=r.id) }}">{{ r.etiqueta }}</a>
+            · <span class="badge bg-{{ 'success' if r.estado == 'completa' else ('warning' if r.estado == 'en_proceso' else 'secondary') }}">{{ r.estado|replace('_', ' ') }}</span>
+            · {{ r.dias_totales }} días · avance {{ r.progreso() }}%
+            {% if r.fecha_completada %} · terminada el {{ r.fecha_completada.strftime('%d/%m/%Y') }}{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mb-0 small">Es la primera rutina de este socio.</p>
+    {% endif %}
+</div>
+{% endif %}
+
+<form method="post" id="rutina-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row g-3 mb-3">
+        {% if es_socix %}
+        <div class="col-md-2">
+            <label class="form-label">Mes</label>
+            <input type="text" class="form-control" value="{{ clave[0] }}" readonly>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">N°</label>
+            <input type="text" class="form-control" value="{{ clave[1] }}" readonly>
+        </div>
+        {% endif %}
+        <div class="col-md-4">
+            <label class="form-label">Nombre (opcional)</label>
+            <input type="text" name="nombre" class="form-control" value="{{ rutina.nombre if rutina else '' }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Días {{ '(del plan)' if es_socix }}</label>
+            <input type="number" name="dias_totales" id="dias_totales" class="form-control" min="1" max="7"
+                   value="{{ rutina.dias_totales if rutina else dias_default }}" {{ 'readonly' if es_socix }}>
+        </div>
+        {% if not es_socix %}
+        <div class="col-md-3">
+            <label class="form-label">Tipo</label>
+            <select name="tipo" class="form-select">
+                {% for t in ['rutina_principal', 'precalentamiento_rutina', 'mixta'] %}
+                <option value="{{ t }}" {{ 'selected' if rutina and rutina.tipo == t }}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="col-12">
+            <label class="form-label">Objetivo</label>
+            <textarea name="objetivo" class="form-control" rows="2">{{ rutina.objetivo if rutina else '' }}</textarea>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Observaciones</label>
+            <textarea name="observaciones" class="form-control" rows="2">{{ rutina.observaciones if rutina else '' }}</textarea>
+        </div>
+        {% if not es_socix %}
+        <div class="col-md-6">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="es_template" id="es_template" {{ 'checked' if (rutina and rutina.es_template) or not rutina }}>
+                <label class="form-check-label" for="es_template">Guardar como plantilla</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="permitir_exportar_pdf" id="permitir_exportar_pdf" {{ 'checked' if not rutina or rutina.permitir_exportar_pdf }}>
+                <label class="form-check-label" for="permitir_exportar_pdf">Permitir descargar PDF al socio</label>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <h5><i class="bi bi-fire"></i> Entrada en calor (3 ejercicios fijos, comunes a todos los días)</h5>
+    <div class="table-responsive mb-4">
+        <table class="table table-sm bg-white align-middle">
+            <thead>
+                <tr><th style="width:50px">#</th><th>Ejercicio</th><th style="width:90px">Peso</th><th style="width:90px">Series</th><th style="width:90px">Reps</th><th style="width:110px">Descanso</th></tr>
+            </thead>
+            <tbody>
+                {% for n in range(1, 4) %}
+                    {{ fila_extra('ec', n, (rutina_data.precalentamiento[n-1] if rutina_data and rutina_data.precalentamiento|length >= n else None)) }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h5>Nombres de cada día</h5>
+    <div id="dias-container" class="row g-2 mb-4"></div>
+
+    <h5>Ejercicios por día</h5>
+    <div class="table-responsive">
+        <table class="table table-sm bg-white" id="tabla-ejercicios">
+            <thead>
+                <tr>
+                    <th style="width:90px">Día</th>
+                    <th>Ejercicio</th>
+                    <th style="width:90px">Peso</th>
+                    <th style="width:90px">Series</th>
+                    <th style="width:90px">Reps</th>
+                    <th style="width:110px">Descanso</th>
+                    <th style="width:40px"></th>
+                </tr>
+            </thead>
+            <tbody id="ejercicios-body"></tbody>
+        </table>
+    </div>
+    <button type="button" class="btn btn-outline-primary btn-sm mb-4" id="add-row"><i class="bi bi-plus"></i> Agregar ejercicio</button>
+
+    <h5><i class="bi bi-activity"></i> Sostén / estiramiento (3 ejercicios fijos, se aplican al final de cada día)</h5>
+    <div class="table-responsive mb-4">
+        <table class="table table-sm bg-white align-middle">
+            <thead>
+                <tr><th style="width:50px">#</th><th>Ejercicio</th><th style="width:90px">Peso</th><th style="width:90px">Series</th><th style="width:90px">Reps</th><th style="width:110px">Descanso</th></tr>
+            </thead>
+            <tbody>
+                {% for n in range(1, 4) %}
+                    {{ fila_extra('sosten', n, (rutina_data.sosten[n-1] if rutina_data and rutina_data.sosten|length >= n else None)) }}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div>
+        <button class="btn btn-primary">Guardar rutina</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.miembros') if es_socix else url_for('routines.templates') }}">Cancelar</a>
+    </div>
+</form>
+
+<script>
+const EJERCICIOS = {{ ejercicios|map(attribute='id')|list|tojson }};
+const EJERCICIOS_NOMBRES = {{ ejercicios|map(attribute='nombre')|list|tojson }};
+const RUTINA_DATA = {{ rutina_data|tojson if rutina_data else 'null' }};
+const DIAS_EXISTENTES = RUTINA_DATA ? RUTINA_DATA.dias.map(d => d.nombre_dia || '') : [];
+
+function renderDias() {
+    const total = parseInt(document.getElementById('dias_totales').value) || 1;
+    const cont = document.getElementById('dias-container');
+    cont.innerHTML = '';
+    for (let n = 1; n <= total; n++) {
+        const div = document.createElement('div');
+        div.className = 'col-md-3';
+        const val = DIAS_EXISTENTES[n-1] || '';
+        div.innerHTML = '<label class="form-label">Día ' + n + '</label>' +
+            '<input type="text" name="nombre_dia_' + n + '" class="form-control" value="' + (val || '') + '">';
+        cont.appendChild(div);
+    }
+    actualizarSelectsDia();
+}
+
+function opcionesDias(sel) {
+    const total = parseInt(document.getElementById('dias_totales').value) || 1;
+    let html = '';
+    for (let n = 1; n <= total; n++) {
+        html += '<option value="' + n + '"' + (sel == n ? ' selected' : '') + '>D' + n + '</option>';
+    }
+    return html;
+}
+
+function opcionesEjercicios(sel) {
+    let html = '<option value="">--</option>';
+    for (let i = 0; i < EJERCICIOS.length; i++) {
+        html += '<option value="' + EJERCICIOS[i] + '"' + (sel == EJERCICIOS[i] ? ' selected' : '') + '>' + EJERCICIOS_NOMBRES[i] + '</option>';
+    }
+    return html;
+}
+
+function actualizarSelectsDia() {
+    document.querySelectorAll('.sel-dia').forEach(function (s) {
+        const actual = s.value;
+        s.innerHTML = opcionesDias(actual);
+    });
+}
+
+function addRow(data) {
+    data = data || {};
+    const tbody = document.getElementById('ejercicios-body');
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+        '<td><select name="dia_numero" class="form-select form-select-sm sel-dia">' + opcionesDias(data.dia || 1) + '</select></td>' +
+        '<td><select name="exercise_id" class="form-select form-select-sm">' + opcionesEjercicios(data.exercise_id) + '</select></td>' +
+        '<td><input type="text" inputmode="decimal" name="peso" class="form-control form-control-sm" value="' + (data.peso || '') + '"></td>' +
+        '<td><input type="text" name="series" class="form-control form-control-sm" value="' + (data.series || '') + '"></td>' +
+        '<td><input type="text" name="repeticiones" class="form-control form-control-sm" value="' + (data.repeticiones || '') + '"></td>' +
+        '<td><input type="text" name="descanso" class="form-control form-control-sm" value="' + (data.descanso || '') + '"></td>' +
+        '<td><button type="button" class="btn btn-sm btn-outline-danger rm-row">&times;</button></td>';
+    tbody.appendChild(tr);
+    tr.querySelector('.rm-row').addEventListener('click', function () { tr.remove(); });
+}
+
+document.getElementById('add-row').addEventListener('click', function () { addRow(); });
+document.getElementById('dias_totales').addEventListener('change', renderDias);
+
+renderDias();
+if (RUTINA_DATA) {
+    RUTINA_DATA.dias.forEach(function (dia) {
+        dia.ejercicios.forEach(function (re) {
+            addRow({ dia: dia.numero_dia, exercise_id: re.id_ejercicio, peso: re.peso, series: re.series, repeticiones: re.repeticiones, descanso: re.descanso });
+        });
+    });
+}
+if (document.getElementById('ejercicios-body').children.length === 0) {
+    addRow();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,209 @@
+{% extends 'base.html' %}
+{% block title %}Pagos{% endblock %}
+{% block content %}
+<h2 class="mb-3">Pagos y Finanzas</h2>
+
+{# ---- Tarjetas resumen ---- #}
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="card stat-card text-center">
+            <div class="card-body">
+                <div class="text-muted small">Cobrado este mes</div>
+                <div class="fs-4 fw-bold">${{ '%.0f'|format(total_mes) }}</div>
+            </div>
+        </div>
+    </div>
+    {% for metodo, monto in por_metodo.items() %}
+    <div class="col-sm-6 col-lg-3">
+        <div class="card stat-card text-center">
+            <div class="card-body">
+                <div class="text-muted small">{{ metodo|title }}</div>
+                <div class="fs-5 fw-bold">${{ '%.0f'|format(monto) }}</div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+    <div class="col-sm-6 col-lg-3">
+        <div class="card stat-card text-center">
+            <div class="card-body">
+                <div class="text-muted small">Deudores</div>
+                <div class="fs-4 fw-bold text-danger">{{ deudores|length }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ---- Formulario cobro en efectivo ---- #}
+<div class="card stat-card mb-4" id="form-cobro">
+    <div class="card-header bg-white"><strong><i class="bi bi-cash-coin"></i> Registrar cobro (efectivo / transferencia)</strong></div>
+    <div class="card-body">
+        {% if socio_pre %}
+        <div class="alert alert-success py-2 small mb-2">
+            <i class="bi bi-check2-circle"></i>
+            Cargado para <strong>{{ socio_pre.nombre_mostrar or socio_pre.nombre_completo() }}</strong>
+            {% if monto_sugerido is not none %} · monto sugerido <strong>${{ '%.0f'|format(monto_sugerido) }}</strong>
+            (podés modificarlo){% endif %}
+        </div>
+        {% endif %}
+        <form method="post" action="{{ url_for('admin.nuevo_pago') }}" class="row g-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-4">
+                <label class="form-label">Socio</label>
+                <select name="socio_id" class="form-select" required>
+                    <option value="">Seleccionar…</option>
+                    {% for s in socios %}
+                    <option value="{{ s.id }}" {{ 'selected' if socio_pre and socio_pre.id == s.id }}>
+                        {{ s.nombre_mostrar or s.nombre_completo() }} ({{ s.dni or 's/d' }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Período</label>
+                <input type="month" name="periodo" class="form-control" value="{{ hoy.strftime('%Y-%m') }}" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Método</label>
+                <select name="metodo" class="form-select">
+                    <option value="efectivo">Efectivo</option>
+                    <option value="transferencia">Transferencia</option>
+                    <option value="tarjeta">Tarjeta (manual)</option>
+                    <option value="otro">Otro</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Monto (opcional)</label>
+                <input type="number" name="monto" class="form-control" step="0.01" min="0"
+                       placeholder="auto según plan"
+                       value="{{ '%.0f'|format(monto_sugerido) if monto_sugerido else '' }}">
+            </div>
+            <div class="col-md-5">
+                <label class="form-label">Observaciones</label>
+                <input type="text" name="observaciones" class="form-control" placeholder="Descuento, recargo, nota…">
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <div class="form-check me-3">
+                    <input class="form-check-input" type="checkbox" name="forzar" value="1" id="forzar">
+                    <label class="form-check-label" for="forzar">Forzar duplicado</label>
+                </div>
+                <button type="submit" class="btn btn-primary ms-auto"><i class="bi bi-check-lg"></i> Registrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{# ---- Filtros ---- #}
+<div class="card stat-card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small">Buscar socio</label>
+                <input type="text" name="q" class="form-control form-control-sm" value="{{ filtros.q }}" placeholder="Nombre o DNI">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Mes</label>
+                <input type="month" name="mes" class="form-control form-control-sm" value="{{ filtros.mes }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Método</label>
+                <select name="metodo" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for m in ['efectivo','transferencia','mercadopago','tarjeta','otro'] %}
+                    <option value="{{ m }}" {{ 'selected' if filtros.metodo == m }}>{{ m|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small">Estado</label>
+                <select name="estado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    {% for e in ['aprobado','pendiente','rechazado','cancelado','revision'] %}
+                    <option value="{{ e }}" {{ 'selected' if filtros.estado == e }}>{{ e|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-funnel"></i> Filtrar</button>
+                <a href="{{ url_for('admin.export_pagos_csv', mes=filtros.mes) }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-spreadsheet"></i> CSV</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{# ---- Tabla de pagos ---- #}
+<div class="table-responsive mb-4">
+    <table class="table table-striped bg-white table-sm">
+        <thead>
+            <tr><th>ID</th><th>Fecha</th><th>Socio</th><th>Monto</th><th>Método</th><th>Período</th><th>Estado</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for p in pagos %}
+            <tr>
+                <td>{{ p.id }}</td>
+                <td>{{ p.fecha_pago.strftime('%d/%m/%Y') }}</td>
+                <td>{{ (p.miembro.nombre_mostrar or p.miembro.nombre_completo()) if p.miembro else '-' }}</td>
+                <td>${{ '%.0f'|format(p.monto) }}</td>
+                <td><span class="badge bg-{{ 'success' if p.metodo == 'efectivo' else 'primary' if p.metodo == 'mercadopago' else 'secondary' }}">{{ p.metodo|title }}</span></td>
+                <td>{{ p.periodo or '-' }}</td>
+                <td><span class="badge bg-{{ 'success' if p.estado == 'aprobado' else 'warning' if p.estado == 'pendiente' else 'danger' }}">{{ p.estado|title }}</span></td>
+                <td>
+                    {% if p.estado == 'aprobado' %}
+                    <form method="post" action="{{ url_for('admin.anular_pago', pago_id=p.id) }}" class="d-inline"
+                          onsubmit="return confirm('¿Anular este pago? Se revertirá la extensión de membresía.')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Anular"><i class="bi bi-x-circle"></i></button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-center text-muted">Sin pagos registrados</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{# ---- Deudores ---- #}
+{% if deudores %}
+<div class="card stat-card border-danger mb-3">
+    <div class="card-header bg-white text-danger"><strong><i class="bi bi-exclamation-triangle"></i> Deudores (membresía vencida)</strong></div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Socio</th><th>Plan</th><th>Vencimiento</th><th></th></tr></thead>
+            <tbody>
+                {% for d in deudores %}
+                <tr>
+                    <td>{{ d.nombre_mostrar or d.nombre_completo() }}</td>
+                    <td>{{ d.plan.nombre if d.plan else '-' }}</td>
+                    <td>{{ d.fecha_vencimiento_membresia.strftime('%d/%m/%Y') if d.fecha_vencimiento_membresia else 'sin registro' }}</td>
+                    <td><a href="{{ url_for('admin.pagos', cargar=d.id) }}#form-cobro" class="btn btn-sm btn-outline-success"><i class="bi bi-cash"></i> Cobrar</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{# ---- Por vencer ---- #}
+{% if por_vencer %}
+<div class="card stat-card mb-3">
+    <div class="card-header bg-white"><strong><i class="bi bi-clock-history"></i> Vencen en los próximos 7 días</strong></div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Socio</th><th>Plan</th><th>Vence</th><th></th></tr></thead>
+            <tbody>
+                {% for v in por_vencer %}
+                <tr>
+                    <td>{{ v.nombre_mostrar or v.nombre_completo() }}</td>
+                    <td>{{ v.plan.nombre if v.plan else '-' }}</td>
+                    <td>{{ v.fecha_vencimiento_membresia.strftime('%d/%m/%Y') }}</td>
+                    <td class="text-end"><a href="{{ url_for('admin.pagos', cargar=v.id) }}#form-cobro" class="btn btn-sm btn-outline-success"><i class="bi bi-cash"></i> Cobrar</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

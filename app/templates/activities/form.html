@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if act else 'Nueva' }} Actividad{% endblock %}
+{% block content %}
+<h2 class="mb-4">{{ 'Editar' if act else 'Nueva' }} Actividad Grupal</h2>
+<form method="post" id="actividad-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Nombre *</label>
+            <input type="text" name="nombre" class="form-control" value="{{ act.nombre if act else '' }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Disciplina</label>
+            <input type="text" name="disciplina" class="form-control" value="{{ act.disciplina if act else '' }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Cupos</label>
+            <input type="number" name="cupos" class="form-control" value="{{ act.cupos if act and act.cupos else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Entrenador a cargo</label>
+            <select name="entrenador_id" class="form-select">
+                <option value="">Sin entrenador</option>
+                {% for e in entrenadores|default([]) %}
+                <option value="{{ e.id }}" {{ 'selected' if act and act.id_entrenador == e.id }}>
+                    {{ e.nombre_completo() }}{% if e.especialidad %} · {{ e.especialidad }}{% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Descripción</label>
+            <textarea name="descripcion" class="form-control" rows="2">{{ act.descripcion if act else '' }}</textarea>
+        </div>
+        <div class="col-12">
+            <label class="form-label d-block">Horarios (formato 24 hs)</label>
+            <div id="mensajes-clone"></div>
+            <div id="dias-container"></div>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-add-dia">
+                <i class="bi bi-plus-lg"></i> Agregar día
+            </button>
+            <input type="hidden" name="horarios_json" id="horarios_json">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Imagen URL</label>
+            <input type="text" name="imagen_url" class="form-control" value="{{ act.imagen_url if act else '' }}">
+        </div>
+        <div class="col-12">
+            <button class="btn btn-primary">Guardar</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('activities.index') }}">Cancelar</a>
+        </div>
+    </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+const DIAS = {{ dias_semana|tojson }};
+const HORARIOS = {{ horarios_iniciales|tojson }};
+let BID = 0;
+
+// Horarios en formato 24 hs (sin am/pm)
+function alEscribirHora(input) {
+    let v = input.value.replace(/\D/g, '').slice(0, 4);
+    if (v.length > 2) v = v.slice(0, 2) + ':' + v.slice(2);
+    input.value = v;
+}
+function normalizarHora(input) {
+    const m = input.value.trim().match(/^(\d{1,2})(?::(\d{1,2}))?$/);
+    if (!m) return;
+    const h = Math.min(parseInt(m[1], 10), 23);
+    const min = m[2] === undefined ? 0 : Math.min(parseInt(m[2], 10), 59);
+    input.value = String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+}
+function horaValida(valor) {
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(valor);
+}
+
+function filaClase(inicio = '', fin = '') {
+    const row = document.createElement('div');
+    row.className = 'clase-row d-flex align-items-center gap-2 mb-1';
+    row.innerHTML = `
+        <span class="text-muted small clase-num" style="min-width:56px"></span>
+        <input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM"
+               class="form-control form-control-sm clase-inicio w-auto" value="${inicio}" required>
+        <span class="text-muted">a</span>
+        <input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM"
+               class="form-control form-control-sm clase-fin w-auto" value="${fin}" required>
+        <button type="button" class="btn btn-sm btn-outline-danger btn-quitar-clase" title="Quitar clase">
+            <i class="bi bi-x-lg"></i>
+        </button>`;
+    const inicioEl = row.querySelector('.clase-inicio');
+    const finEl = row.querySelector('.clase-fin');
+    [inicioEl, finEl].forEach(el => {
+        el.addEventListener('input', () => alEscribirHora(el));
+        el.addEventListener('blur', () => normalizarHora(el));
+    });
+    row.querySelector('.btn-quitar-clase').addEventListener('click', () => {
+        row.remove();
+        renumerar();
+        opcionesClonar();
+    });
+    return row;
+}
+
+function bloqueDia(dia = '', clases = []) {
+    const div = document.createElement('div');
+    div.className = 'dia-block border rounded p-3 mb-2 bg-white';
+    div.dataset.bid = String(BID++);
+    div.innerHTML = `
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+            <select class="form-select form-select-sm dia-select" style="max-width:180px">
+                ${DIAS.map(d => `<option value="${d}">${d}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-add-clase">
+                <i class="bi bi-plus-lg"></i> Agregar clase
+            </button>
+            <div class="d-flex align-items-center gap-1 ms-auto">
+                <select class="form-select form-select-sm clonar-select" style="max-width:170px"
+                        title="Copiar los horarios de otro día">
+                    <option value="">Clonar horarios de...</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-clonar"
+                        title="Clonar el día seleccionado">
+                    <i class="bi bi-clipboard-plus"></i> Clonar
+                </button>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger btn-quitar-dia" title="Quitar día">
+                <i class="bi bi-trash"></i>
+            </button>
+        </div>
+        <div class="clases-container"></div>`;
+    const select = div.querySelector('.dia-select');
+    if (dia) select.value = dia;
+    select.addEventListener('change', opcionesClonar);
+    const cont = div.querySelector('.clases-container');
+    (clases.length ? clases : [{ inicio: '', fin: '' }]).forEach(c => cont.appendChild(filaClase(c.inicio, c.fin)));
+    div.querySelector('.btn-add-clase').addEventListener('click', () => {
+        cont.appendChild(filaClase());
+        renumerar();
+        opcionesClonar();
+    });
+    div.querySelector('.btn-quitar-dia').addEventListener('click', () => {
+        div.remove();
+        opcionesClonar();
+    });
+    div.querySelector('.btn-clonar').addEventListener('click', () => clonarDia(div));
+    return div;
+}
+
+function clonarDia(destino) {
+    const origenId = destino.querySelector('.clonar-select').value;
+    const origen = [...contenedor.querySelectorAll('.dia-block')]
+        .find(b => b.dataset.bid === origenId);
+    if (!origen) {
+        flash('Elegí un día del que quieras clonar los horarios.', 'warning');
+        return;
+    }
+    const cont = destino.querySelector('.clases-container');
+    cont.innerHTML = '';
+    origen.querySelectorAll('.clase-row').forEach(r => {
+        cont.appendChild(filaClase(r.querySelector('.clase-inicio').value,
+                                   r.querySelector('.clase-fin').value));
+    });
+    renumerar();
+    opcionesClonar();
+    flash('Horarios clonados desde ' + origen.querySelector('.dia-select').value + '.', 'success');
+}
+
+function opcionesClonar() {
+    const bloques = [...contenedor.querySelectorAll('.dia-block')];
+    bloques.forEach(b => {
+        const sel = b.querySelector('.clonar-select');
+        const anterior = sel.value;
+        const opciones = bloques.filter(o => o !== b);
+        sel.innerHTML = '<option value="">Clonar horarios de...</option>' +
+            opciones.map(o => {
+                const d = o.querySelector('.dia-select').value;
+                const n = o.querySelectorAll('.clase-row').length;
+                return `<option value="${o.dataset.bid}">${d} (${n} ${n === 1 ? 'clase' : 'clases'})</option>`;
+            }).join('');
+        sel.value = opciones.some(o => o.dataset.bid === anterior) ? anterior : '';
+        b.querySelector('.btn-clonar').disabled = !opciones.length;
+    });
+}
+
+function flash(mensaje, tipo) {
+    const cont = document.getElementById('mensajes-clone');
+    if (!cont) return;
+    cont.innerHTML = `<div class="alert alert-${tipo} alert-dismissible fade show py-2" role="alert">
+        ${mensaje}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`;
+}
+
+function renumerar() {
+    document.querySelectorAll('.dia-block').forEach(b => {
+        b.querySelectorAll('.clase-row').forEach((r, i) => {
+            r.querySelector('.clase-num').textContent = 'Clase ' + (i + 1);
+        });
+    });
+}
+
+const contenedor = document.getElementById('dias-container');
+document.getElementById('btn-add-dia').addEventListener('click', () => {
+    contenedor.appendChild(bloqueDia());
+    renumerar();
+    opcionesClonar();
+});
+
+(HORARIOS && HORARIOS.length ? HORARIOS : []).forEach(b => contenedor.appendChild(bloqueDia(b.dia, b.clases)));
+if (!contenedor.children.length) contenedor.appendChild(bloqueDia());
+renumerar();
+opcionesClonar();
+
+document.getElementById('actividad-form').addEventListener('submit', (e) => {
+    const data = [];
+    for (const b of contenedor.querySelectorAll('.dia-block')) {
+        const dia = b.querySelector('.dia-select').value;
+        const clases = [];
+        for (const r of b.querySelectorAll('.clase-row')) {
+            const inicio = r.querySelector('.clase-inicio').value.trim();
+            const fin = r.querySelector('.clase-fin').value.trim();
+            if (!inicio && !fin) continue;
+            if (!horaValida(inicio) || !horaValida(fin)) {
+                flash('Los horarios se cargan en formato 24 hs, por ejemplo 09:00 a 10:30.', 'danger');
+                e.preventDefault();
+                return;
+            }
+            if (fin <= inicio) {
+                flash('La hora de fin debe ser posterior a la de inicio (' + inicio + ' a ' + fin + ').', 'danger');
+                e.preventDefault();
+                return;
+            }
+            clases.push({ inicio, fin });
+        }
+        if (clases.length) data.push({ dia, clases });
+    }
+    document.getElementById('horarios_json').value = JSON.stringify(data);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,285 @@
+{% extends 'base.html' %}
+{% block title %}Analítica{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h2 class="mb-0">Tablero analítico</h2>
+    <span class="text-muted small">Histórico de los últimos 12 meses</span>
+</div>
+
+{# ============ KPIs ============ #}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-4 col-xxl-2">
+        <div class="card stat-card h-100 text-center">
+            <div class="card-body py-3">
+                <div class="text-muted small">Socios activos</div>
+                <div class="fs-3 fw-bold">{{ kpis.socios_activos }}</div>
+                <small class="text-success">+{{ kpis.altas_mes }} altas este mes</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4 col-xxl-2">
+        <div class="card stat-card h-100 text-center">
+            <div class="card-body py-3">
+                <div class="text-muted small">Membresías al día</div>
+                <div class="fs-3 fw-bold">{{ kpis.al_dia }}</div>
+                <small class="{{ 'text-danger' if kpis.vencidos else 'text-muted' }}">
+                    {{ kpis.vencidos }} vencidas</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4 col-xxl-2">
+        <div class="card stat-card h-100 text-center">
+            <div class="card-body py-3">
+                <div class="text-muted small">Inscripciones activas</div>
+                <div class="fs-3 fw-bold">{{ kpis.inscripciones }}</div>
+                <small class="text-muted">{{ kpis.orientacion_grupal }} en modalidad grupal</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4 col-xxl-2">
+        <div class="card stat-card h-100 text-center">
+            <div class="card-body py-3">
+                <div class="text-muted small">Rutinas activas</div>
+                <div class="fs-3 fw-bold">{{ kpis.rutinas_activas }}</div>
+                <small class="text-muted">{{ kpis.rutinas_completadas }} completadas (histórico)</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4 col-xxl-2">
+        <div class="card stat-card h-100 text-center">
+            <div class="card-body py-3">
+                <div class="text-muted small">Ingresos {{ kpis.mes_label }}</div>
+                <div class="fs-3 fw-bold">${{ '{:,.0f}'.format(kpis.ingresos_mes) }}</div>
+                {% if kpis.variacion is not none %}
+                <small class="{{ 'text-success' if kpis.variacion >= 0 else 'text-danger' }}">
+                    {{ '%+.1f'|format(kpis.variacion) }}% vs mes ant.</small>
+                {% else %}
+                <small class="text-muted">sin mes anterior</small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-4 col-xxl-2">
+        <div class="card stat-card h-100 text-center">
+            <div class="card-body py-3">
+                <div class="text-muted small">Ingresos 12 meses</div>
+                <div class="fs-3 fw-bold">${{ '{:,.0f}'.format(kpis.ingresos_12m) }}</div>
+                <small class="text-muted">{{ kpis.pagos_12m }} pagos · ticket ${{ '{:,.0f}'.format(kpis.ticket) }}</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ============ SOCIOS ============ #}
+<h5 class="mb-3"><i class="bi bi-people"></i> Flujo de socios</h5>
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white"><strong>Altas de socios por mes</strong></div>
+            <div class="card-body"><canvas id="chAltas" height="220"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white"><strong>Socios activos por plan</strong></div>
+            <div class="card-body"><canvas id="chPlanes" height="220"></canvas></div>
+        </div>
+    </div>
+</div>
+
+{# ============ ACTIVIDADES ============ #}
+<h5 class="mb-3"><i class="bi bi-calendar-event"></i> Actividades grupales</h5>
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white"><strong>Inscripciones activas por actividad (top 10)</strong></div>
+            <div class="card-body"><canvas id="chActividades" height="260"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white"><strong>Resumen</strong></div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="d-flex justify-content-between py-1 border-bottom">
+                        <span>Inscripciones activas</span><strong>{{ kpis.inscripciones }}</strong></li>
+                    <li class="d-flex justify-content-between py-1 border-bottom">
+                        <span>Socios en modalidad grupal</span><strong>{{ kpis.orientacion_grupal }}</strong></li>
+                    <li class="d-flex justify-content-between py-1">
+                        <span>Actividades con gente</span>
+                        <strong>{{ datos.actividades.labels|length }}</strong></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ============ RUTINAS ============ #}
+<h5 class="mb-3"><i class="bi bi-clipboard2-pulse"></i> Rutinas</h5>
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white"><strong>Estados de las rutinas</strong></div>
+            <div class="card-body"><canvas id="chRutEstados" height="220"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white"><strong>Creadas vs completadas por mes</strong></div>
+            <div class="card-body"><canvas id="chRutMes" height="220"></canvas></div>
+        </div>
+    </div>
+</div>
+
+{# ============ INGRESOS ============ #}
+<h5 class="mb-3"><i class="bi bi-cash-coin"></i> Ingresos</h5>
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white"><strong>Ingresos por mes</strong></div>
+            <div class="card-body"><canvas id="chIngresos" height="220"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card stat-card h-100">
+            <div class="card-header bg-white"><strong>Medios de pago (12 meses)</strong></div>
+            <div class="card-body"><canvas id="chMetodos" height="220"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="card stat-card mb-4">
+    <div class="card-header bg-white"><strong>Detalle histórico de ingresos</strong></div>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>Mes</th><th class="text-end">Pagos</th><th class="text-end">Total</th>
+                    {% for met in datos.metodos_columnas %}
+                    <th class="text-end">{{ met|replace('_', ' ')|title }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in datos.tabla %}
+                <tr class="{{ 'table-light' if f.total == 0 }}">
+                    <td>{{ f.mes }}</td>
+                    <td class="text-end">{{ f.pagos or '' }}</td>
+                    <td class="text-end fw-semibold">${{ '{:,.0f}'.format(f.total) }}</td>
+                    {% for met in datos.metodos_columnas %}
+                    <td class="text-end text-muted">{{ '$' ~ '{:,.0f}'.format(f[met]) if f[met] else '' }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="table-primary">
+                    <td>Total 12m</td>
+                    <td class="text-end">{{ kpis.pagos_12m }}</td>
+                    <td class="text-end fw-bold">${{ '{:,.0f}'.format(kpis.ingresos_12m) }}</td>
+                    {% for met in datos.metodos_columnas %}
+                    <td class="text-end"></td>
+                    {% endfor %}
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<script id="datos-analitica" type="application/json">{{ datos|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    const D = JSON.parse(document.getElementById('datos-analitica').textContent);
+    const COLORES = ['#1f7a6b', '#ff7c5a', '#3d8bfd', '#f4c430', '#8b5cf6',
+                     '#20c997', '#fd7e14', '#6c757d'];
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = '#5c6b67';
+
+    const money = v => '$' + Math.round(v).toLocaleString('es-AR');
+    const grid = {color: 'rgba(0,0,0,.06)'};
+
+    function base(extra) {
+        return Object.assign({responsive: true, maintainAspectRatio: false,
+                              plugins: {legend: {display: false}}}, extra || {});
+    }
+
+    // Altas de socios
+    new Chart(document.getElementById('chAltas'), {
+        type: 'bar',
+        data: {labels: D.etiquetas, datasets: [{
+            label: 'Altas', data: D.altas,
+            backgroundColor: '#1f7a6b', borderRadius: 4}]},
+        options: base({scales: {y: {beginAtZero: true, ticks: {precision: 0}, grid},
+                                x: {grid: {display: false}}}})
+    });
+
+    // Socios por plan
+    new Chart(document.getElementById('chPlanes'), {
+        type: 'doughnut',
+        data: {labels: D.planes.labels, datasets: [{
+            data: D.planes.valores, backgroundColor: COLORES}]},
+        options: base({plugins: {legend: {display: true, position: 'right'},
+                                 tooltip: {callbacks: {label: c =>
+                                     ' ' + c.label + ': ' + c.raw + ' socios'}}}})
+    });
+
+    // Inscripciones por actividad
+    new Chart(document.getElementById('chActividades'), {
+        type: 'bar',
+        data: {labels: D.actividades.labels, datasets: [{
+            label: 'Inscriptos', data: D.actividades.valores,
+            backgroundColor: '#3d8bfd', borderRadius: 4}]},
+        options: base({indexAxis: 'y',
+                       scales: {x: {beginAtZero: true, ticks: {precision: 0}, grid},
+                                y: {grid: {display: false}}}})
+    });
+
+    // Estados de rutinas
+    new Chart(document.getElementById('chRutEstados'), {
+        type: 'doughnut',
+        data: {labels: D.rutinas_estados.labels, datasets: [{
+            data: D.rutinas_estados.valores,
+            backgroundColor: ['#f4c430', '#3d8bfd', '#1f7a6b']}]},
+        options: base({plugins: {legend: {display: true, position: 'right'}}})
+    });
+
+    // Rutinas creadas vs completadas
+    new Chart(document.getElementById('chRutMes'), {
+        type: 'line',
+        data: {labels: D.etiquetas, datasets: [
+            {label: 'Creadas', data: D.rutinas_creadas, borderColor: '#3d8bfd',
+             backgroundColor: 'rgba(61,139,253,.15)', fill: true, tension: .3},
+            {label: 'Completadas', data: D.rutinas_completadas, borderColor: '#1f7a6b',
+             backgroundColor: 'rgba(31,122,107,.15)', fill: true, tension: .3}]},
+        options: base({plugins: {legend: {display: true, position: 'bottom'}},
+                       scales: {y: {beginAtZero: true, ticks: {precision: 0}, grid},
+                                x: {grid: {display: false}}}})
+    });
+
+    // Ingresos por mes
+    new Chart(document.getElementById('chIngresos'), {
+        type: 'bar',
+        data: {labels: D.etiquetas, datasets: [{
+            label: 'Ingresos', data: D.ingresos_mes,
+            backgroundColor: '#1f7a6b', borderRadius: 4}]},
+        options: base({scales: {y: {beginAtZero: true, grid,
+                                    ticks: {callback: v => money(v)}},
+                                x: {grid: {display: false}}},
+                       plugins: {tooltip: {callbacks: {label: c => ' ' + money(c.raw)}}}})
+    });
+
+    // Medios de pago
+    new Chart(document.getElementById('chMetodos'), {
+        type: 'doughnut',
+        data: {labels: D.metodos.labels.map(l => l.charAt(0).toUpperCase() + l.slice(1)),
+               datasets: [{data: D.metodos.valores, backgroundColor: COLORES}]},
+        options: base({plugins: {legend: {display: true, position: 'right'},
+                                 tooltip: {callbacks: {label: c => ' ' + money(c.raw)}}}})
+    });
+})();
+</script>
+{% endblock %}

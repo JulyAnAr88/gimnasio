@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Mi perfil{% endblock %}
+{% block page_title %}Mi perfil{% endblock %}
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card stat-card">
+            <div class="card-header bg-white"><strong>Mis datos</strong></div>
+            <div class="card-body">
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label">Nombre a mostrar</label>
+                        <input type="text" name="nombre_mostrar" class="form-control"
+                               value="{{ miembro.nombre_mostrar or miembro.nombre_completo() }}" required>
+                        <div class="form-text">Es el nombre que se ve en la app (listados, dashboard). No se muestra tu correo.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nombre completo</label>
+                        <input type="text" class="form-control" value="{{ miembro.nombre_completo() }}" disabled>
+                        <div class="form-text">Lo carga el gimnasio; contactá a recepción para cambiarlo.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card stat-card">
+            <div class="card-header bg-white"><strong>Cambiar contraseña</strong></div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('auth.cambiar_password') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label">Contraseña actual</label>
+                        <input type="password" name="password_actual" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nueva contraseña</label>
+                        <input type="password" name="password_nueva" class="form-control" required minlength="8">
+                        <div class="form-text">Mínimo 8 caracteres.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Repetir nueva contraseña</label>
+                        <input type="password" name="password_confirmar" class="form-control" required>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary"><i class="bi bi-key"></i> Actualizar contraseña</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

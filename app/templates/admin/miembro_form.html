@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if miembro else 'Nuevo' }} Socio{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>{{ 'Editar' if miembro else 'Nuevo' }} Socio</h2>
+    {% if miembro %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.export_planilla_vacia', miembro_id=miembro.id) }}">Descargar planilla vacía</a>
+    {% endif %}
+</div>
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-3">
+            <label class="form-label">DNI</label>
+            <input type="text" name="dni" class="form-control" value="{{ miembro.dni if miembro else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Nombre *</label>
+            <input type="text" name="nombre" class="form-control" value="{{ miembro.nombre if miembro else '' }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Apellido *</label>
+            <input type="text" name="apellido" class="form-control" value="{{ miembro.apellido if miembro else '' }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Nombre a mostrar</label>
+            <input type="text" class="form-control" disabled
+                   value="{{ (miembro.nombre_mostrar or miembro.nombre_completo()) if miembro else 'Lo define el socio en su perfil' }}">
+            <div class="form-text">Lo edita el socio desde su perfil.</div>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Teléfono <span class="text-muted small">(lo modifica el socio)</span></label>
+            <input type="text" class="form-control" value="{{ miembro.telefono if miembro else '' }}" readonly>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control" value="{{ miembro.email if miembro else '' }}">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Dirección <span class="text-muted small">(la modifica el socio)</span></label>
+            <input type="text" class="form-control" value="{{ miembro.direccion if miembro else '' }}" readonly>
+        </div>
+        {% if miembro and miembro.familia %}
+        <div class="col-12">
+            <div class="alert alert-info py-2 mb-2 small">
+                <i class="bi bi-people"></i>
+                {% if miembro.es_responsable_pago %}
+                Responsable de pago de la familia
+                <a href="{{ url_for('admin.familias') }}">{{ miembro.familia.nombre }}</a>
+                (su membresía se extiende al pagar la cuota familiar).
+                {% else %}
+                Miembro de la familia
+                <a href="{{ url_for('admin.familias') }}">{{ miembro.familia.nombre }}</a>
+                (responsable: {{ miembro.familia.responsable.nombre_mostrar or miembro.familia.responsable.nombre_completo() }}).
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+        <div class="col-md-4">
+            <label class="form-label">Plan</label>
+            {% if miembro and miembro.es_responsable_pago and miembro.familia %}
+            <input type="text" class="form-control" value="{{ miembro.plan.nombre if miembro.plan else '-' }}" disabled>
+            <input type="hidden" name="plan_id" value="{{ miembro.plan.id if miembro.plan else '' }}">
+            <div class="form-text">Gestionado por la familia.</div>
+            {% else %}
+            <select name="plan_id" class="form-select">
+                <option value="">Sin plan</option>
+                {% for p in planes %}
+                <option value="{{ p.id }}" {{ 'selected' if miembro and miembro.id_plan == p.id }}>{{ p.nombre }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Fecha de nacimiento <span class="text-muted small">(la modifica el socio)</span></label>
+            <input type="date" class="form-control" value="{{ miembro.fecha_nacimiento.isoformat() if miembro and miembro.fecha_nacimiento else '' }}" readonly>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Fecha de alta</label>
+            <input type="date" name="fecha_inicio" class="form-control" value="{{ miembro.fecha_inicio.isoformat() if miembro and miembro.fecha_inicio else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Estado membresía</label>
+            <select name="estado_membresia" class="form-select">
+                {% for e in ['activa', 'vencida', 'suspendida'] %}
+                <option value="{{ e }}" {{ 'selected' if miembro and miembro.estado_membresia == e }}>{{ e }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Inicio membresía</label>
+            <input type="date" name="fecha_inicio_membresia" class="form-control" value="{{ miembro.fecha_inicio_membresia.isoformat() if miembro and miembro.fecha_inicio_membresia else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Vencimiento membresía</label>
+            <input type="date" name="fecha_vencimiento_membresia" class="form-control" value="{{ miembro.fecha_vencimiento_membresia.isoformat() if miembro and miembro.fecha_vencimiento_membresia else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Acceso al portal</label>
+            {% if miembro and miembro.usuario %}
+            <input type="text" class="form-control" value="{{ miembro.usuario.username or miembro.usuario.email }}" disabled>
+            <button type="submit" class="btn btn-outline-primary btn-sm mt-2"
+                    formaction="{{ url_for('admin.invitar_miembro', miembro_id=miembro.id) }}">
+                Reenviar credenciales
+            </button>
+            {% else %}
+            <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" name="crear_acceso" id="crear_acceso" checked>
+                <label class="form-check-label" for="crear_acceso">Crear acceso y enviar credenciales</label>
+            </div>
+            <div class="form-text">Requiere cargar el email.</div>
+            {% endif %}
+        </div>
+        <div class="col-12">
+            <label class="form-label">Notas</label>
+            <textarea name="notas" class="form-control" rows="2">{{ miembro.notas if miembro else '' }}</textarea>
+        </div>
+    </div>
+
+    <hr class="my-4">
+    <h5><i class="bi bi-heart-pulse"></i> Apto físico <span class="text-muted fs-6">(lo gestiona administración)</span></h5>
+    <div class="row g-3">
+        <div class="col-md-3">
+            <div class="form-check mt-4">
+                <input class="form-check-input" type="checkbox" name="apto_fisico" id="apto_fisico"
+                       {{ 'checked' if miembro and miembro.apto_fisico }}>
+                <label class="form-check-label" for="apto_fisico">Apto físico vigente</label>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Vigencia del apto físico</label>
+            <input type="date" name="fecha_apto_fisico" class="form-control"
+                   value="{{ miembro.fecha_apto_fisico.isoformat() if miembro and miembro.fecha_apto_fisico else '' }}">
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <button class="btn btn-primary">Guardar</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('admin.miembros') }}">Cancelar</a>
+    </div>
+</form>
+
+{% if miembro %}
+<div class="alert alert-warning mt-4" role="alert">
+    <h5 class="alert-heading mb-2">
+        <i class="bi bi-clipboard2-pulse"></i> Ficha médica del socio
+        {% if miembro.ficha_medica_completa %}
+        <span class="badge bg-success">completada</span>
+        {% if miembro.fecha_ficha_medica %}<small class="text-muted">el {{ miembro.fecha_ficha_medica.strftime('%d/%m/%Y') }}</small>{% endif %}
+        {% else %}
+        <span class="badge bg-secondary">pendiente del socio</span>
+        {% endif %}
+    </h5>
+    <p class="mb-1"><strong>Condiciones:</strong>
+        {% set condiciones = miembro.condiciones_activas() %}
+        {% if condiciones %}
+        {% for c in condiciones %}{{ c.condicion.nombre }}{{ ', ' if not loop.last }}{% endfor %}
+        {% else %}Sin condiciones registradas.{% endif %}
+    </p>
+    <p class="mb-1"><strong>Alergias:</strong>
+        {% set alergias = miembro.alergias|selectattr('activa')|list %}
+        {% if alergias %}{% for a in alergias %}{{ a.descripcion }}{{ ', ' if not loop.last }}{% endfor %}{% else %}Sin alergias.{% endif %}
+    </p>
+    <p class="mb-1"><strong>Medicamentos:</strong>
+        {% set meds = miembro.medicamentos|selectattr('activa')|list %}
+        {% if meds %}{% for m in meds %}{{ m.nombre }}{{ ', ' if not loop.last }}{% endfor %}{% else %}Sin medicamentos.{% endif %}
+    </p>
+    {% if miembro.observaciones_medicas %}<p class="mb-1"><strong>Observaciones:</strong> {{ miembro.observaciones_medicas }}</p>{% endif %}
+    <p class="mb-0"><strong>Apto físico:</strong> {{ 'Sí' if miembro.apto_fisico else 'No' }}{% if miembro.fecha_apto_fisico %} ({{ miembro.fecha_apto_fisico }}){% endif %}
+        {% if miembro.contacto_emergencia_nombre %} · <strong>Emergencia:</strong> {{ miembro.contacto_emergencia_nombre }} {{ miembro.contacto_emergencia_telefono or '' }}{% endif %}
+    </p>
+</div>
+{% endif %}
+{% endblock %}

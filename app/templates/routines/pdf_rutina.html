@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<style>
+    @page { size: A4 portrait; margin: 1cm; }
+    body { font-family: Arial, sans-serif; font-size: 9px; color: #222; }
+    h1 { font-size: 15px; margin: 0 0 4px 0; color: #1f7a6b; }
+    .header { border-bottom: 2px solid #1f7a6b; margin-bottom: 8px; padding-bottom: 4px; }
+    .meta span { margin-right: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 8px; table-layout: fixed; }
+    th, td { border: 1px solid #999; padding: 2px 3px; text-align: center; word-wrap: break-word; }
+    th { background: #eaf2f0; }
+    td.nombre { text-align: left; }
+    .dia { background: #1f7a6b; color: #fff; font-weight: bold; padding: 3px 6px; margin: 6px 0 2px 0; }
+    .ec { background: #ff7c5a; color: #fff; font-weight: bold; padding: 3px 6px; margin: 4px 0 2px 0; }
+    .sosten { background: #6c757d; color: #fff; font-weight: bold; padding: 3px 6px; margin: 6px 0 2px 0; }
+    .footer { margin-top: 10px; font-size: 8px; color: #777; text-align: right; }
+</style>
+</head>
+<body>
+{% macro tabla_semanas(lista) %}
+<table>
+    <colgroup>
+        <col style="width:26%">
+        <col span="12" style="width:6.166%">
+    </colgroup>
+    <thead>
+        <tr>
+            <th rowspan="2">Ejercicio</th>
+            <th colspan="3">Semana 1</th>
+            <th colspan="3">Semana 2</th>
+            <th colspan="3">Semana 3</th>
+            <th colspan="3">Semana 4</th>
+        </tr>
+        <tr>
+            <th>Peso</th><th>Series</th><th>Rep.</th>
+            <th>Peso</th><th>Series</th><th>Rep.</th>
+            <th>Peso</th><th>Series</th><th>Rep.</th>
+            <th>Peso</th><th>Series</th><th>Rep.</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for re in lista %}
+        {% set semanas = re.lista_semanas() %}
+        <tr>
+            <td class="nombre">{{ re.ejercicio.nombre }}</td>
+            {% for s in semanas %}
+            <td>{{ s.peso if s and s.peso is not none else '' }}</td>
+            <td>{{ s.series if s and s.series is not none else '' }}</td>
+            <td>{{ s.repeticiones if s and s.repeticiones else '' }}</td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+{% macro tabla_fija(lista) %}
+<table>
+    <colgroup>
+        <col style="width:52%">
+        <col span="4" style="width:12%">
+    </colgroup>
+    <thead>
+        <tr><th>Ejercicio</th><th>Peso</th><th>Series</th><th>Reps</th><th>Descanso</th></tr>
+    </thead>
+    <tbody>
+        {% for re in lista %}
+        {% set s = re.lista_semanas()[0] %}
+        <tr>
+            <td class="nombre">{{ re.ejercicio.nombre }}</td>
+            <td>{{ s.peso if s and s.peso is not none else '' }}</td>
+            <td>{{ s.series if s and s.series is not none else '' }}</td>
+            <td>{{ s.repeticiones if s and s.repeticiones else '' }}</td>
+            <td>{{ re.descanso or '' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+<div class="header">
+    <h1>GIMNASIO — CENTRO DE ENTRENAMIENTO</h1>
+    <div class="meta">
+        <span><strong>Nombre:</strong> {{ miembro.nombre_completo() if miembro else '____________________' }}</span>
+        <span><strong>Rutina:</strong> {{ rutina.etiqueta if rutina else '' }}</span>
+        <span><strong>Mes:</strong> {{ now.strftime('%m/%Y') if now else '' }}</span>
+    </div>
+</div>
+
+{% if rutina and rutina.precalentamientos %}
+<div class="ec">EJERCICIOS PRECALENTAMIENTO (EC)</div>
+{{ tabla_fija(rutina.precalentamientos) }}
+{% endif %}
+
+{% for dia in rutina.dias %}
+<div class="dia">DÍA {{ dia.numero_dia }}{% if dia.nombre_dia %} — {{ dia.nombre_dia }}{% endif %}</div>
+{{ tabla_semanas(dia.ejercicios) }}
+{% endfor %}
+
+{% if rutina and rutina.sostenes %}
+<div class="sosten">SOSTÉN / ESTIRAMIENTO</div>
+{{ tabla_fija(rutina.sostenes) }}
+{% endif %}
+
+{% if rutina and rutina.observaciones %}
+<p><strong>Observaciones:</strong> {{ rutina.observaciones }}</p>
+{% endif %}
+
+<div class="footer">Generado por Gimnasio · {% if modo == 'usuario' %}Copia del socio{% else %}Copia administración{% endif %}</div>
+</body>
+</html>

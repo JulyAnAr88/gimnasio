@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="504" height="180" viewBox="0 0 504 180" role="img" aria-label="Logotipo del gimnasio">
+  <rect x="2" y="2" width="500" height="176" rx="28" fill="#ffffff" stroke="#1f7a6b" stroke-width="4"/>
+  <rect x="24" y="34" width="112" height="112" rx="26" fill="#1f7a6b"/>
+  <g transform="translate(24,34) scale(0.9333)" fill="#ffffff">
+    <rect x="16" y="36" width="16" height="48" rx="6"/>
+    <rect x="36" y="46" width="14" height="28" rx="5"/>
+    <rect x="48" y="54" width="24" height="12" rx="4"/>
+    <rect x="70" y="46" width="14" height="28" rx="5"/>
+    <rect x="88" y="36" width="16" height="48" rx="6"/>
+  </g>
+  <text x="156" y="104" font-family="Arial, Helvetica, sans-serif" font-size="54" font-weight="700" letter-spacing="2" fill="#0f3d35">GIMNASIO</text>
+  <text x="158" y="142" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="600" letter-spacing="5" fill="#1f7a6b">ENTRENAMIENTO</text>
+</svg>

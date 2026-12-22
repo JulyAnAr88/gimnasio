@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% block title %}Mi plan{% endblock %}
+{% block page_title %}Mi plan{% endblock %}
+{% block content %}
+<div class="mb-3">
+    <h3 class="mb-0">Mi plan</h3>
+    <span class="text-muted">Elegí a qué aplica tu plan.</span>
+</div>
+
+{% if miembro.plan and miembro.plan.es_familiar() %}
+{# ---- Responsable de pago familiar: no entrena ---- #}
+<div class="card stat-card mb-3">
+    <div class="card-body">
+        <h5>{{ miembro.plan.nombre }}
+            <span class="badge bg-primary">Responsable de pago</span>
+        </h5>
+        <p class="mb-1 text-muted small">
+            Sos el responsable de pago de tu familia{% if miembro.familia %}: <strong>{{ miembro.familia.nombre }}</strong>{% endif %}.
+            Vos pagás la cuota; cada miembro elige su propio plan y su rutina o actividades en su portal.
+        </p>
+        <p class="mb-0 small">Gestioná la familia y el pago desde <a href="{{ url_for('pagos.index') }}">Mis pagos</a>.</p>
+    </div>
+</div>
+{% elif miembro.familia %}
+{# ---- Miembro de familia ---- #}
+<div class="alert alert-info">
+    <i class="bi bi-people"></i>
+    Pertenecés a la familia <strong>{{ miembro.familia.nombre }}</strong>
+    (responsable de pago: {{ miembro.familia.responsable.nombre_mostrar or miembro.familia.responsable.nombre_completo() }}).
+    La cuota la gestiona el responsable.
+</div>
+{% endif %}
+
+{% if not miembro.plan %}
+<div class="alert alert-warning">No tenés un plan cargado. Consultá en recepción.</div>
+{% elif miembro.plan.es_familiar() %}
+{# el responsable no elige orientación: sale del bloque de plan normal #}
+{% else %}
+<div class="card stat-card mb-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h5 class="mb-1">{{ miembro.plan.nombre }}</h5>
+                <span class="text-muted small">
+                    {% if miembro.plan.tipo_plan == 'completo' %}Plan completo · rutina + actividades grupales
+                    {% else %}{{ miembro.plan.dias_rutina }} días de rutina por semana{% endif %}
+                    {% if miembro.plan.descripcion %} · {{ miembro.plan.descripcion }}{% endif %}
+                </span>
+            </div>
+            <span class="badge bg-{{ 'primary' if miembro.es_mixto() else ('success' if miembro.orientacion_descripcion() == 'rutina' else 'info') }}">
+                {{ 'Rutina y actividades' if miembro.es_mixto() else ('Solo rutina' if miembro.orientacion_descripcion() == 'rutina' else 'Solo actividades grupales') }}
+            </span>
+        </div>
+    </div>
+</div>
+
+{% if miembro.es_mixto() %}
+<div class="alert alert-success">
+    <i class="bi bi-check-circle"></i> Tu plan es <strong>completo</strong>: podés tener rutina
+    <em>y</em> actividades grupales al mismo tiempo. No hace falta que elijas.
+</div>
+{% else %}
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="card stat-card mb-3">
+        <div class="card-header bg-white">
+            <strong>¿A qué aplica tu plan?</strong>
+            <span class="text-muted small ms-2">Elegí una sola: son excluyentes.</span>
+        </div>
+        <div class="card-body">
+            {% set actual = miembro.orientacion_descripcion() %}
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="radio" name="orientacion" value="rutina"
+                       id="ori_rutina" {{ 'checked' if actual == 'rutina' }}>
+                <label class="form-check-label" for="ori_rutina">
+                    <strong>Rutina</strong>
+                    <div class="text-muted small">Me generan mi rutina mensual de
+                        {{ miembro.plan.dias_rutina }} días y la voy completando en el portal.</div>
+                </label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="orientacion" value="grupal"
+                       id="ori_grupal" {{ 'checked' if actual == 'grupal' }}>
+                <label class="form-check-label" for="ori_grupal">
+                    <strong>Actividades grupales</strong>
+                    <div class="text-muted small">Clases del gimnasio. No se me va a generar rutina
+                        mientras elija esta opción.</div>
+                </label>
+            </div>
+        </div>
+    </div>
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> Guardar elección</button>
+</form>
+
+{% if miembro.puede_rutina() and miembro.rutina_activa() %}
+<div class="alert alert-info mt-3">
+    <i class="bi bi-clipboard2-pulse"></i> Tenés una rutina activa
+    (<strong>{{ miembro.rutina_activa().etiqueta }}</strong>).
+</div>
+{% endif %}
+{% endif %}
+
+{% set activas = miembro.actividades_inscriptas|selectattr('activa')|list %}
+{% if activas %}
+<div class="alert alert-info">
+    <i class="bi bi-calendar-event"></i> Estás inscripto en:
+    {% for i in activas %}{{ i.actividad.nombre }}{{ ', ' if not loop.last }}{% endfor %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

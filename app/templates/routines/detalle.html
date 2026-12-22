@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}{{ rutina.etiqueta }}{% endblock %}
+
+{% macro tabla_ejercicios(lista, vacio) %}
+<table class="table table-sm mb-0">
+    <thead>
+        <tr><th>#</th><th>Ejercicio</th><th>Peso</th><th>Series</th><th>Reps</th><th>Descanso</th></tr>
+    </thead>
+    <tbody>
+        {% for re in lista %}
+        {% set s0 = re.lista_semanas()[0] %}
+        <tr>
+            <td>{{ re.orden }}</td>
+            <td>{{ re.ejercicio.nombre }}</td>
+            <td>{{ s0.peso if s0 and s0.peso is not none else '-' }}</td>
+            <td>{{ s0.series if s0 and s0.series is not none else '-' }}</td>
+            <td>{{ s0.repeticiones if s0 and s0.repeticiones else '-' }}</td>
+            <td>{{ re.descanso or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted text-center">{{ vacio }}</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>{{ rutina.etiqueta }}</h2>
+    <div>
+        <a class="btn btn-outline-secondary" href="{{ url_for('routines.export_pdf_admin', rutina_id=rutina.id) }}">PDF completo</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('routines.export_pdf_vacia', rutina_id=rutina.id) }}">Planilla vacía</a>
+    </div>
+</div>
+{% if rutina.miembro %}
+<p><strong>Socio:</strong> {{ rutina.miembro.nombre_completo() }}</p>
+{% endif %}
+<p><strong>Objetivo:</strong> {{ rutina.objetivo or '-' }}</p>
+
+{% if rutina.precalentamientos %}
+<div class="card mb-3">
+    <div class="card-header bg-white"><strong>Entrada en calor (EC)</strong></div>
+    <div class="card-body p-0">{{ tabla_ejercicios(rutina.precalentamientos, 'Sin EC') }}</div>
+</div>
+{% endif %}
+
+{% for dia in rutina.dias %}
+<div class="card mb-3">
+    <div class="card-header bg-white">
+        <strong>Día {{ dia.numero_dia }}{% if dia.nombre_dia %} - {{ dia.nombre_dia }}{% endif %}</strong>
+    </div>
+    <div class="card-body p-0">{{ tabla_ejercicios(dia.ejercicios, 'Sin ejercicios') }}</div>
+</div>
+{% endfor %}
+
+{% if rutina.sostenes %}
+<div class="card mb-3">
+    <div class="card-header bg-white"><strong>Sostén / estiramiento</strong></div>
+    <div class="card-body p-0">{{ tabla_ejercicios(rutina.sostenes, 'Sin sostén') }}</div>
+</div>
+{% endif %}
+{% endblock %}

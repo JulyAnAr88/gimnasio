@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% block title %}Usuarios y accesos{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h2 class="mb-0">Usuarios y accesos</h2>
+    <a class="btn btn-outline-secondary" href="{{ url_for('admin.dashboard') }}">Volver</a>
+</div>
+
+<p class="text-muted small">
+    <i class="bi bi-shield-lock"></i> Gestión exclusiva del admin principal.
+    Las cuentas de socios (portal, {{ n_socios }} activas) <strong>nunca</strong> reciben
+    acceso al backoffice.
+</p>
+
+{# ============ Crear usuario de acceso ============ #}
+<div class="card stat-card mb-4">
+    <div class="card-header bg-white"><strong><i class="bi bi-person-plus"></i> Crear usuario de acceso</strong></div>
+    <div class="card-body">
+        <form method="post" action="{{ url_for('admin.usuario_crear') }}" class="row g-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-3">
+                <label class="form-label">Nombre</label>
+                <input type="text" name="nombre" class="form-control" placeholder="María Laura">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Apellido</label>
+                <input type="text" name="apellido" class="form-control" placeholder="Modotti">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Correo</label>
+                <input type="email" name="email" class="form-control" placeholder="entrenador@ejemplo.com" required>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg"></i> Crear</button>
+            </div>
+        </form>
+        <div class="form-text">
+            Se crea con rol <strong>entrenador</strong> (ve todo salvo finanzas) y contraseña
+            temporal. Después le podés otorgar admin desde la lista.
+        </div>
+    </div>
+</div>
+
+{# ============ Listado de usuarios staff ============ #}
+<div class="row g-3">
+    {% for u in usuarios %}
+    {% set soy_yo = u.id == current_user.id %}
+    <div class="col-xl-6">
+        <div class="card stat-card h-100 {{ 'border-primary' if u.es_principal() }}">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <strong>{{ u.username or u.email }}</strong>
+                    <div class="text-muted small">{{ u.email }}</div>
+                </div>
+                <div class="d-flex gap-1 align-items-center">
+                    {% if u.es_principal() %}<span class="badge bg-primary">Principal</span>{% endif %}
+                    <span class="badge bg-{{ 'danger' if u.rol.nombre == 'admin' else 'info' }}">
+                        {{ 'Admin' if u.rol.nombre == 'admin' else 'Entrenador' }}</span>
+                    <span class="badge bg-{{ 'success' if u.activo else 'secondary' }}">
+                        {{ 'Activo' if u.activo else 'Inactivo' }}</span>
+                </div>
+            </div>
+
+            <div class="card-body">
+                <form method="post" action="{{ url_for('admin.usuario_permisos', usuario_id=u.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-2 d-flex justify-content-between align-items-center">
+                        <small class="text-muted"><i class="bi bi-lock"></i> Permisos por sección</small>
+                        {% if not soy_yo %}
+                        <button class="btn btn-sm btn-outline-primary"><i class="bi bi-check-lg"></i> Guardar</button>
+                        {% endif %}
+                    </div>
+                    <div class="row row-cols-1 row-cols-md-2 g-1">
+                        {% for seccion, etiqueta, icono in secciones %}
+                        <div class="col">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox"
+                                       name="sec_{{ seccion }}" id="perm_{{ u.id }}_{{ seccion }}"
+                                       {{ 'checked' if u.puede_acceder(seccion) }}
+                                       {{ 'disabled' if soy_yo }}>
+                                <label class="form-check-label small" for="perm_{{ u.id }}_{{ seccion }}">
+                                    <i class="{{ icono }}"></i> {{ etiqueta }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </form>
+                {% if soy_yo %}
+                <div class="form-text">Estos son tus permisos: se cargan como referencia.</div>
+                {% endif %}
+            </div>
+
+            <div class="card-footer bg-white d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                <div class="d-flex gap-2 flex-wrap">
+                    {% if not soy_yo %}
+                        {% if u.rol.nombre == 'entrenador' %}
+                        <form method="post" action="{{ url_for('admin.usuario_rol', usuario_id=u.id) }}"
+                              onsubmit="return confirm('¿Otorgar rol admin a esta cuenta?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="rol" value="admin">
+                            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-shield-check"></i> Otorgar admin</button>
+                        </form>
+                        {% elif u.rol.nombre == 'admin' %}
+                        <form method="post" action="{{ url_for('admin.usuario_rol', usuario_id=u.id) }}"
+                              onsubmit="return confirm('¿Quitar el rol admin?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="rol" value="entrenador">
+                            <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-shield-x"></i> Quitar admin</button>
+                        </form>
+                        {% endif %}
+                    {% endif %}
+                </div>
+                {% if not soy_yo %}
+                <form method="post" action="{{ url_for('admin.usuario_activo', usuario_id=u.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-{{ 'outline-secondary' if u.activo else 'outline-success' }}">
+                        {{ 'Desactivar' if u.activo else 'Activar' }}
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12"><div class="alert alert-info">No hay usuarios de backoffice. Creá uno arriba.</div></div>
+    {% endfor %}
+</div>
+{% endblock %}

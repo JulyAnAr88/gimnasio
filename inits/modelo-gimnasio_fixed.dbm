@@ -1,0 +1,778 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+CAUTION: Do not modify this file unless you know what you are doing.
+ Unexpected results may occur if the code is changed deliberately.
+-->
+<dbmodel pgmodeler-ver="1.2.3" use-changelog="false" max-obj-count="16"
+	 gen-disabled-objs-code="false" show-sys-schemas-rects="true"
+	 last-position="0,0" last-zoom="1"
+	 default-owner="postgres"
+	 layers="Default layer"
+	 active-layers="0"
+	 layer-name-colors="#000000"
+	 layer-rect-colors="#b4b4b4"
+	 show-layer-names="false" show-layer-rects="false">
+<database name="gimnasio" is-template="false" allow-conns="true">
+</database>
+
+<schema name="public" layers="0" rect-visible="true" fill-color="#6abdb2" name-color="#000000" sql-disabled="true">
+</schema>
+
+<table name="roles" layers="0" collapse-mode="2" max-obj-count="3" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="-100" y="-200"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="nombre" not-null="true">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="descripcion">
+		<type name="varchar" length="255"/>
+	</column>
+	<constraint name="pk_roles" type="pk-constr" table="public.roles">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="uq_roles_nombre" type="uq-constr" table="public.roles">
+		<columns names="nombre" ref-type="src-columns"/>
+	</constraint>
+</table>
+
+<table name="usuarios" layers="0" collapse-mode="2" max-obj-count="12" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="500" y="-80"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="email" not-null="true">
+		<type name="varchar" length="150"/>
+	</column>
+	<column name="username">
+		<type name="varchar" length="100"/>
+	</column>
+	<column name="password_hash" not-null="true">
+		<type name="varchar" length="255"/>
+	</column>
+	<column name="activo" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="debe_cambiar_password" not-null="true" default-value="false">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="rol_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="miembro_id">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="fecha_creacion" not-null="true" default-value="CURRENT_TIMESTAMP">
+		<type name="timestamp" length="0"/>
+	</column>
+	<column name="fecha_actualizacion">
+		<type name="timestamp" length="0"/>
+	</column>
+	<constraint name="pk_usuarios" type="pk-constr" table="public.usuarios">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="uq_usuarios_email" type="uq-constr" table="public.usuarios">
+		<columns names="email" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="uq_usuarios_username" type="uq-constr" table="public.usuarios">
+		<columns names="username" ref-type="src-columns"/>
+	</constraint>
+</table>
+
+<table name="planes" layers="0" collapse-mode="2" max-obj-count="12" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="-140" y="220"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="nombre" not-null="true">
+		<type name="varchar" length="100"/>
+	</column>
+	<column name="tipo_plan" not-null="true">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="dias_rutina" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="permite_mezclar" not-null="true" default-value="false">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="orientacion" not-null="true">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="precio" not-null="true">
+		<type name="numeric" length="10" precision="2"/>
+	</column>
+	<column name="duracion_dias" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="descripcion">
+		<type name="text" length="0"/>
+	</column>
+	<column name="activo" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<constraint name="pk_planes" type="pk-constr" table="public.planes">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="chk_planes_tipo_plan" type="ck-constr" table="public.planes">
+			<expression> <![CDATA[tipo_plan IN ('2_dias','3_dias','completo')]]> </expression>
+	</constraint>
+	<constraint name="chk_planes_dias_rutina" type="ck-constr" table="public.planes">
+			<expression> <![CDATA[dias_rutina >= 1 AND dias_rutina <= 7]]> </expression>
+	</constraint>
+	<constraint name="chk_planes_mezcla_completo" type="ck-constr" table="public.planes">
+			<expression> <![CDATA[NOT (tipo_plan <> 'completo' AND permite_mezclar = true)]]> </expression>
+	</constraint>
+	<constraint name="chk_planes_orientacion" type="ck-constr" table="public.planes">
+			<expression> <![CDATA[orientacion IN ('rutina','grupal','mixto')]]> </expression>
+	</constraint>
+	<constraint name="chk_planes_orientacion_completo" type="ck-constr" table="public.planes">
+			<expression> <![CDATA[NOT (tipo_plan = 'completo' AND orientacion <> 'mixto') AND NOT (tipo_plan <> 'completo' AND orientacion = 'mixto')]]> </expression>
+	</constraint>
+</table>
+
+<table name="miembros" layers="0" collapse-mode="2" max-obj-count="22" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="600" y="580"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="dni">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="nombre" not-null="true">
+		<type name="varchar" length="100"/>
+	</column>
+	<column name="apellido" not-null="true">
+		<type name="varchar" length="100"/>
+	</column>
+	<column name="telefono">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="email">
+		<type name="varchar" length="150"/>
+	</column>
+	<column name="fecha_nacimiento">
+		<type name="date" length="0"/>
+	</column>
+	<column name="direccion">
+		<type name="varchar" length="255"/>
+	</column>
+	<column name="estado" default-value="'activo'">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="plan_id">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="fecha_inicio">
+		<type name="date" length="0"/>
+	</column>
+	<column name="fecha_vencimiento">
+		<type name="date" length="0"/>
+	</column>
+	<column name="fecha_inicio_membresia">
+		<type name="date" length="0"/>
+	</column>
+	<column name="fecha_vencimiento_membresia">
+		<type name="date" length="0"/>
+	</column>
+	<column name="estado_membresia" not-null="true" default-value="'activa'">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="tiene_actividades_grupales" not-null="true" default-value="false">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="plan_orientacion_elegida">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="bloqueado_para_rutina" not-null="true" default-value="false">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="notas">
+		<type name="text" length="0"/>
+	</column>
+	<constraint name="pk_miembros" type="pk-constr" table="public.miembros">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="uq_miembros_dni" type="uq-constr" table="public.miembros">
+		<columns names="dni" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="chk_miembros_orientacion" type="ck-constr" table="public.miembros">
+			<expression> <![CDATA[plan_orientacion_elegida IS NULL OR plan_orientacion_elegida IN ('rutina','grupal')]]> </expression>
+	</constraint>
+	<constraint name="chk_miembros_estado_membresia" type="ck-constr" table="public.miembros">
+			<expression> <![CDATA[estado_membresia IN ('activa','vencida','suspendida')]]> </expression>
+	</constraint>
+</table>
+
+<table name="pagos" layers="0" collapse-mode="2" max-obj-count="9" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="1280" y="500"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="miembro_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="monto" not-null="true">
+		<type name="numeric" length="10" precision="2"/>
+	</column>
+	<column name="fecha_pago" not-null="true">
+		<type name="date" length="0"/>
+	</column>
+	<column name="concepto">
+		<type name="varchar" length="255"/>
+	</column>
+	<column name="comprobante">
+		<type name="varchar" length="255"/>
+	</column>
+	<column name="estado" not-null="true" default-value="'aprobado'">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="observaciones">
+		<type name="text" length="0"/>
+	</column>
+	<constraint name="pk_pagos" type="pk-constr" table="public.pagos">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="chk_pagos_estado" type="ck-constr" table="public.pagos">
+			<expression> <![CDATA[estado IN ('pendiente','aprobado','rechazado','anulado')]]> </expression>
+	</constraint>
+</table>
+
+<table name="ejercicios" layers="0" collapse-mode="2" max-obj-count="12" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="2200" y="580"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="nombre" not-null="true">
+		<type name="varchar" length="150"/>
+	</column>
+	<column name="grupo_muscular">
+		<type name="varchar" length="100"/>
+	</column>
+	<column name="categoria">
+		<type name="varchar" length="100"/>
+	</column>
+	<column name="descripcion">
+		<type name="text" length="0"/>
+	</column>
+	<column name="instrucciones">
+		<type name="text" length="0"/>
+	</column>
+	<column name="imagen_url">
+		<type name="varchar" length="255"/>
+	</column>
+	<column name="video_url">
+		<type name="varchar" length="255"/>
+	</column>
+	<column name="activo" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="es_precalentamiento" not-null="true" default-value="false">
+		<type name="boolean" length="0"/>
+	</column>
+	<constraint name="pk_ejercicios" type="pk-constr" table="public.ejercicios">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="uq_ejercicios_nombre" type="uq-constr" table="public.ejercicios">
+		<columns names="nombre" ref-type="src-columns"/>
+	</constraint>
+</table>
+
+<table name="rutinas" layers="0" collapse-mode="2" max-obj-count="18" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="1160" y="-80"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="miembro_id">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="nombre" not-null="true">
+		<type name="varchar" length="150"/>
+	</column>
+	<column name="dias_totales" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="tipo" not-null="true" default-value="'rutina_principal'">
+		<type name="varchar" length="40"/>
+	</column>
+	<column name="objetivo">
+		<type name="text" length="0"/>
+	</column>
+	<column name="observaciones">
+		<type name="text" length="0"/>
+	</column>
+	<column name="creada_por">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="activa" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="es_template" not-null="true" default-value="false">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="permitir_exportar_pdf" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="fecha_creacion" not-null="true" default-value="CURRENT_TIMESTAMP">
+		<type name="timestamp" length="0"/>
+	</column>
+	<column name="fecha_actualizacion">
+		<type name="timestamp" length="0"/>
+	</column>
+	<column name="estado" not-null="true" default-value="'asignada'">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="fecha_completada">
+		<type name="timestamp" length="0"/>
+	</column>
+	<constraint name="pk_rutinas" type="pk-constr" table="public.rutinas">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="chk_rutinas_dias_totales" type="ck-constr" table="public.rutinas">
+			<expression> <![CDATA[dias_totales >= 1 AND dias_totales <= 7]]> </expression>
+	</constraint>
+	<constraint name="chk_rutinas_tipo" type="ck-constr" table="public.rutinas">
+			<expression> <![CDATA[tipo IN ('precalentamiento_rutina','rutina_principal','mixta')]]> </expression>
+	</constraint>
+</table>
+
+<table name="rutina_dias" layers="0" collapse-mode="2" max-obj-count="6" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="1780" y="60"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="routine_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="numero_dia" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="nombre_dia">
+		<type name="varchar" length="100"/>
+	</column>
+	<column name="orden" not-null="true" default-value="1">
+		<type name="integer" length="0"/>
+	</column>
+	<constraint name="pk_rutina_dias" type="pk-constr" table="public.rutina_dias">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="uq_rutina_dias_routine_numero" type="uq-constr" table="public.rutina_dias">
+		<columns names="routine_id,numero_dia" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="chk_rutina_dias_numero" type="ck-constr" table="public.rutina_dias">
+			<expression> <![CDATA[numero_dia >= 1 AND numero_dia <= 7]]> </expression>
+	</constraint>
+</table>
+
+<table name="rutina_ejercicios" layers="0" collapse-mode="2" max-obj-count="26" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="1620" y="860"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="routine_day_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="exercise_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="orden" not-null="true" default-value="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="series">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="repeticiones">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="peso">
+		<type name="numeric" length="6" precision="2"/>
+	</column>
+	<column name="descanso">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="semana_1_peso">
+		<type name="numeric" length="6" precision="2"/>
+	</column>
+	<column name="semana_1_series">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="semana_1_rep">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="semana_2_peso">
+		<type name="numeric" length="6" precision="2"/>
+	</column>
+	<column name="semana_2_series">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="semana_2_rep">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="semana_3_peso">
+		<type name="numeric" length="6" precision="2"/>
+	</column>
+	<column name="semana_3_series">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="semana_3_rep">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="semana_4_peso">
+		<type name="numeric" length="6" precision="2"/>
+	</column>
+	<column name="semana_4_series">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="semana_4_rep">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="es_precalentamiento" not-null="true" default-value="false">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="notas">
+		<type name="text" length="0"/>
+	</column>
+	<constraint name="pk_rutina_ejercicios" type="pk-constr" table="public.rutina_ejercicios">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+</table>
+
+<table name="actividades_grupales" layers="0" collapse-mode="2" max-obj-count="10" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="-100" y="1360"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="nombre" not-null="true">
+		<type name="varchar" length="150"/>
+	</column>
+	<column name="disciplina">
+		<type name="varchar" length="100"/>
+	</column>
+	<column name="descripcion">
+		<type name="text" length="0"/>
+	</column>
+	<column name="imagen_url">
+		<type name="varchar" length="255"/>
+	</column>
+	<column name="activa" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="cupos">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="horarios_info">
+		<type name="text" length="0"/>
+	</column>
+	<column name="observaciones">
+		<type name="text" length="0"/>
+	</column>
+	<constraint name="pk_actividades_grupales" type="pk-constr" table="public.actividades_grupales">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+</table>
+
+<table name="miembro_actividades_grupales" layers="0" collapse-mode="2" max-obj-count="7" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="60" y="900"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="miembro_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="actividad_grupal_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="fecha_inscripcion" not-null="true" default-value="CURRENT_DATE">
+		<type name="date" length="0"/>
+	</column>
+	<column name="activa" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<column name="observaciones">
+		<type name="text" length="0"/>
+	</column>
+	<constraint name="pk_miembro_act_grupales" type="pk-constr" table="public.miembro_actividades_grupales">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="uq_miembro_actividad_activa" type="uq-constr" table="public.miembro_actividades_grupales">
+		<columns names="miembro_id,actividad_grupal_id,activa" ref-type="src-columns"/>
+	</constraint>
+</table>
+
+<table name="recordatorios_vencimiento" layers="0" collapse-mode="2" max-obj-count="9" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="560" y="1280"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="miembro_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="anio" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="mes" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="dia_notificado">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="fecha_envio" not-null="true" default-value="CURRENT_TIMESTAMP">
+		<type name="timestamp" length="0"/>
+	</column>
+	<column name="canal">
+		<type name="varchar" length="50"/>
+	</column>
+	<column name="enviado" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<constraint name="pk_recordatorios_venc" type="pk-constr" table="public.recordatorios_vencimiento">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="uq_rec_venc_miembro_anio_mes" type="uq-constr" table="public.recordatorios_vencimiento">
+		<columns names="miembro_id,anio,mes" ref-type="src-columns"/>
+	</constraint>
+	<constraint name="chk_rec_venc_mes" type="ck-constr" table="public.recordatorios_vencimiento">
+			<expression> <![CDATA[mes >= 1 AND mes <= 12]]> </expression>
+	</constraint>
+</table>
+
+<table name="disciplinas" layers="0" collapse-mode="2" max-obj-count="6" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="1200" y="1120"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="nombre" not-null="true">
+		<type name="varchar" length="150"/>
+	</column>
+	<column name="descripcion">
+		<type name="text" length="0"/>
+	</column>
+	<column name="imagen_url">
+		<type name="varchar" length="255"/>
+	</column>
+	<column name="activa" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<constraint name="pk_disciplinas" type="pk-constr" table="public.disciplinas">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+</table>
+
+<table name="horarios" layers="0" collapse-mode="2" max-obj-count="9" z-value="0">
+	<schema name="public"/>
+	<role name="postgres"/>
+	<position x="1120" y="1440"/>
+	<column name="id" not-null="true"
+	 identity-type="ALWAYS" start="1" increment="1" min-value="1" max-value="2147483647" cache="1">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="actividad_grupal_id" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="orden" not-null="true">
+		<type name="integer" length="0"/>
+	</column>
+	<column name="dia_semana" not-null="true">
+		<type name="varchar" length="20"/>
+	</column>
+	<column name="hora_inicio" not-null="true">
+		<type name="time" length="0"/>
+	</column>
+	<column name="hora_fin" not-null="true">
+		<type name="time" length="0"/>
+	</column>
+	<column name="profesor">
+		<type name="varchar" length="150"/>
+	</column>
+	<column name="activa" not-null="true" default-value="true">
+		<type name="boolean" length="0"/>
+	</column>
+	<constraint name="pk_horarios" type="pk-constr" table="public.horarios">
+		<columns names="id" ref-type="src-columns"/>
+	</constraint>
+</table>
+
+<constraint name="fk_usuarios_roles" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="NO ACTION" ref-table="public.roles" table="public.usuarios">
+	<columns names="rol_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_usuarios_miembros" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="SET NULL" ref-table="public.miembros" table="public.usuarios">
+	<columns names="miembro_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_miembros_planes" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="SET NULL" ref-table="public.planes" table="public.miembros">
+	<columns names="plan_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_pagos_miembros" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="NO ACTION" ref-table="public.miembros" table="public.pagos">
+	<columns names="miembro_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_rutinas_miembros" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="SET NULL" ref-table="public.miembros" table="public.rutinas">
+	<columns names="miembro_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_rutinas_usuarios" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="SET NULL" ref-table="public.usuarios" table="public.rutinas">
+	<columns names="creada_por" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_rutina_dias_rutinas" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="CASCADE" ref-table="public.rutinas" table="public.rutina_dias">
+	<columns names="routine_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_rutina_ejerc_dias" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="CASCADE" ref-table="public.rutina_dias" table="public.rutina_ejercicios">
+	<columns names="routine_day_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_rutina_ejerc_ejercicios" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="NO ACTION" ref-table="public.ejercicios" table="public.rutina_ejercicios">
+	<columns names="exercise_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_mag_miembros" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="NO ACTION" ref-table="public.miembros" table="public.miembro_actividades_grupales">
+	<columns names="miembro_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_mag_actividades" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="NO ACTION" ref-table="public.actividades_grupales" table="public.miembro_actividades_grupales">
+	<columns names="actividad_grupal_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_rec_venc_miembros" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="CASCADE" ref-table="public.miembros" table="public.recordatorios_vencimiento">
+	<columns names="miembro_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<constraint name="fk_horarios_actividades" type="fk-constr" comparison-type="MATCH SIMPLE"
+	 upd-action="NO ACTION" del-action="CASCADE" ref-table="public.actividades_grupales" table="public.horarios">
+	<columns names="actividad_grupal_id" ref-type="src-columns"/>
+	<columns names="id" ref-type="dst-columns"/>
+</constraint>
+
+<relationship name="rel_usuarios_roles" type="relfk" layers="0"
+	 src-table="public.usuarios"
+	 dst-table="public.roles" reference-fk="fk_usuarios_roles"
+	 src-required="false" dst-required="true"/>
+
+<relationship name="rel_usuarios_miembros" type="relfk" layers="0"
+	 src-table="public.usuarios"
+	 dst-table="public.miembros" reference-fk="fk_usuarios_miembros"
+	 src-required="false" dst-required="false"/>
+
+<relationship name="rel_miembros_planes" type="relfk" layers="0"
+	 src-table="public.miembros"
+	 dst-table="public.planes" reference-fk="fk_miembros_planes"
+	 src-required="false" dst-required="false"/>
+
+<relationship name="rel_pagos_miembros" type="relfk" layers="0"
+	 src-table="public.pagos"
+	 dst-table="public.miembros" reference-fk="fk_pagos_miembros"
+	 src-required="false" dst-required="true"/>
+
+<relationship name="rel_rutinas_miembros" type="relfk" layers="0"
+	 src-table="public.rutinas"
+	 dst-table="public.miembros" reference-fk="fk_rutinas_miembros"
+	 src-required="false" dst-required="false"/>
+
+<relationship name="rel_rutinas_usuarios" type="relfk" layers="0"
+	 src-table="public.rutinas"
+	 dst-table="public.usuarios" reference-fk="fk_rutinas_usuarios"
+	 src-required="false" dst-required="false"/>
+
+<relationship name="rel_rutina_dias_rutinas" type="relfk" layers="0"
+	 src-table="public.rutina_dias"
+	 dst-table="public.rutinas" reference-fk="fk_rutina_dias_rutinas"
+	 src-required="false" dst-required="true"/>
+
+<relationship name="rel_rutina_ejercicios_rutina_dias" type="relfk" layers="0"
+	 src-table="public.rutina_ejercicios"
+	 dst-table="public.rutina_dias" reference-fk="fk_rutina_ejerc_dias"
+	 src-required="false" dst-required="true"/>
+
+<relationship name="rel_rutina_ejercicios_ejercicios" type="relfk" layers="0"
+	 src-table="public.rutina_ejercicios"
+	 dst-table="public.ejercicios" reference-fk="fk_rutina_ejerc_ejercicios"
+	 src-required="false" dst-required="true"/>
+
+<relationship name="rel_miembro_actividades_grupales_miembros" type="relfk" layers="0"
+	 src-table="public.miembro_actividades_grupales"
+	 dst-table="public.miembros" reference-fk="fk_mag_miembros"
+	 src-required="false" dst-required="true"/>
+
+<relationship name="rel_miembro_actividades_grupales_actividades_grupales" type="relfk" layers="0"
+	 src-table="public.miembro_actividades_grupales"
+	 dst-table="public.actividades_grupales" reference-fk="fk_mag_actividades"
+	 src-required="false" dst-required="true"/>
+
+<relationship name="rel_recordatorios_vencimiento_miembros" type="relfk" layers="0"
+	 src-table="public.recordatorios_vencimiento"
+	 dst-table="public.miembros" reference-fk="fk_rec_venc_miembros"
+	 src-required="false" dst-required="true"/>
+
+<relationship name="rel_horarios_actividades_grupales" type="relfk" layers="0"
+	 src-table="public.horarios"
+	 dst-table="public.actividades_grupales" reference-fk="fk_horarios_actividades"
+	 src-required="false" dst-required="true"/>
+
+</dbmodel>

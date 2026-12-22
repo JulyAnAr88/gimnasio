@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if plan else 'Nuevo' }} Plan{% endblock %}
+{% block content %}
+<h2 class="mb-3">{{ 'Editar' if plan else 'Nuevo' }} Plan</h2>
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Nombre *</label>
+            <input type="text" name="nombre" class="form-control" value="{{ plan.nombre if plan else '' }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Tipo *</label>
+            <select name="tipo_plan" id="tipo_plan" class="form-select">
+                {% for t in [('2_dias', '2 días'), ('3_dias', '3 días'), ('completo', 'Completo')] %}
+                <option value="{{ t[0] }}" {{ 'selected' if plan and plan.tipo_plan == t[0] }}>{{ t[1] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Días de rutina *</label>
+            <input type="number" name="dias_rutina" class="form-control" min="0" max="7"
+                   value="{{ plan.dias_rutina if plan else 2 }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Orientación</label>
+            <select name="orientacion" id="orientacion" class="form-select">
+                {% for o in [('rutina', 'Rutina'), ('grupal', 'Grupal')] %}
+                <option value="{{ o[0] }}" {{ 'selected' if plan and plan.orientacion == o[0] }}>{{ o[1] }}</option>
+                {% endfor %}
+            </select>
+            <div class="form-text">El plan completo siempre permite mezclar.</div>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Precio *</label>
+            <input type="number" step="0.01" min="0" name="precio" class="form-control"
+                   value="{{ plan.precio if plan else '' }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Duración (días) *</label>
+            <input type="number" name="duracion_dias" class="form-control" min="1"
+                   value="{{ plan.duracion_dias if plan else 30 }}" required>
+        </div>
+        <div class="col-md-3 d-flex align-items-center">
+            <div class="form-check mt-4">
+                <input class="form-check-input" type="checkbox" name="activo" id="activo"
+                       {{ 'checked' if not plan or plan.activo }}>
+                <label class="form-check-label" for="activo">Activo</label>
+            </div>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Descripción</label>
+            <textarea name="descripcion" class="form-control" rows="2">{{ plan.descripcion if plan else '' }}</textarea>
+        </div>
+        <div class="col-12">
+            <button class="btn btn-primary">Guardar</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('admin.planes') }}">Cancelar</a>
+        </div>
+    </div>
+</form>
+<script>
+(function () {
+    const tipo = document.getElementById('tipo_plan');
+    const orientacion = document.getElementById('orientacion');
+    function sync() {
+        orientacion.disabled = tipo.value === 'completo';
+    }
+    tipo.addEventListener('change', sync);
+    sync();
+})();
+</script>
+{% endblock %}

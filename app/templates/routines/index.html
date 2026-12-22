@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Rutinas{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Rutinas</h2>
+    <a href="{{ url_for('routines.nueva') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nueva</a>
+</div>
+<div class="table-responsive">
+    <table class="table table-striped bg-white">
+        <thead>
+            <tr><th>Nombre</th><th>Socio</th><th>Días</th><th>Tipo</th><th>Plantilla</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for r in rutinas %}
+            <tr>
+                <td><a href="{{ url_for('routines.detalle', rutina_id=r.id) }}">{{ r.etiqueta }}</a></td>
+                <td>{{ r.miembro.nombre_completo() if r.miembro else '-' }}</td>
+                <td>{{ r.dias_totales }}</td>
+                <td>{{ r.tipo }}</td>
+                <td>{{ 'Sí' if r.es_template else 'No' }}</td>
+                <td class="text-end">
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('routines.editar', rutina_id=r.id) }}">Editar</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('routines.export_pdf_admin', rutina_id=r.id) }}">PDF</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('routines.export_pdf_vacia', rutina_id=r.id) }}">Planilla vacía</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted">Sin rutinas</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% block title %}Completar rutina{% endblock %}
+{% block page_title %}Mi rutina{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="mb-0">{{ rutina.etiqueta }}</h3>
+        <span class="text-muted">{{ rutina.dias_totales }} días ·
+            <span class="badge bg-{{ 'success' if rutina.estado == 'completa' else ('warning' if rutina.estado == 'en_proceso' else 'secondary') }}">
+                {{ rutina.estado|replace('_', ' ') }}
+            </span>
+        </span>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('users.mis_rutinas') }}">Volver</a>
+</div>
+
+<div class="card stat-card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between mb-1">
+            <strong>Tu avance</strong>
+            <span>{{ rutina.progreso() }}%</span>
+        </div>
+        <div class="progress" style="height:10px">
+            <div class="progress-bar bg-success" style="width: {{ rutina.progreso() }}%"></div>
+        </div>
+        <small class="text-muted">Cargá los valores de cada semana y, cuando termines esa semana, tildá el check para cerrarla. La rutina está terminada cuando todos los checks están tildados.</small>
+    </div>
+</div>
+
+{% if rutina.precalentamientos %}
+<div class="card stat-card mb-3">
+    <div class="card-header bg-white"><strong><i class="bi bi-fire"></i> Entrada en calor (fijo, no cambia entre semanas)</strong></div>
+    <div class="card-body p-0">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>#</th><th>Ejercicio</th><th style="width:90px">Peso</th><th style="width:90px">Series</th><th style="width:110px">Reps</th><th style="width:110px">Descanso</th></tr></thead>
+            <tbody>
+                {% for re in rutina.precalentamientos %}
+                {% set s = re.lista_semanas()[0] %}
+                <tr>
+                    <td class="text-muted">{{ re.orden }}</td>
+                    <td>{{ re.ejercicio.nombre }}</td>
+                    <td>{{ s.peso if s and s.peso is not none else '-' }}</td>
+                    <td>{{ s.series if s and s.series is not none else '-' }}</td>
+                    <td>{{ s.repeticiones if s and s.repeticiones else '-' }}</td>
+                    <td>{{ re.descanso or '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    {% for n in range(1, 5) %}
+    <div class="card stat-card mb-3">
+        <div class="card-header bg-white"><strong><i class="bi bi-calendar-week"></i> Semana {{ n }}</strong></div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Día</th><th>Ejercicio</th>
+                            <th style="width:95px">Peso (kg)</th><th style="width:95px">Series</th><th style="width:110px">Reps</th>
+                            <th style="width:70px" class="text-center">Cerrada</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for dia in rutina.dias %}
+                            {% set primer_dia = loop.first %}
+                            {% for re in dia.ejercicios %}
+                            {% set sem = re.lista_semanas()[n - 1] %}
+                            {% set marcada = sem and sem.completada %}
+                            {% set clases = [] %}
+                            {% if not primer_dia and loop.first %}{% set _ = clases.append('separador-dia') %}{% endif %}
+                            {% if marcada %}{% set _ = clases.append('table-success') %}{% endif %}
+                            <tr class="{{ clases|join(' ') }}">
+                                <td class="text-muted">D{{ dia.numero_dia }}{% if dia.nombre_dia %} · {{ dia.nombre_dia }}{% endif %}</td>
+                                <td>{{ re.ejercicio.nombre }}</td>
+                                <td><input type="text" inputmode="decimal" class="form-control form-control-sm {{ 'semana-input' }}"
+                                           name="semana_{{ n }}_peso_{{ re.id }}"
+                                           {{ 'readonly' if marcada }}
+                                           value="{{ sem.peso if sem and sem.peso is not none else '' }}"></td>
+                                <td><input type="number" class="form-control form-control-sm {{ 'semana-input' }}"
+                                           name="semana_{{ n }}_series_{{ re.id }}"
+                                           {{ 'readonly' if marcada }}
+                                           value="{{ sem.series if sem and sem.series is not none else '' }}"></td>
+                                <td><input type="text" class="form-control form-control-sm {{ 'semana-input' }}"
+                                           name="semana_{{ n }}_rep_{{ re.id }}"
+                                           {{ 'readonly' if marcada }}
+                                           value="{{ sem.repeticiones if sem and sem.repeticiones else '' }}"></td>
+                                <td class="text-center">
+                                    <input class="form-check-input check-semana" type="checkbox"
+                                           name="completada_{{ n }}_{{ re.id }}"
+                                           id="ok_{{ n }}_{{ re.id }}" {{ 'checked' if marcada }}>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    {% if rutina.sostenes %}
+    <div class="card stat-card mb-3">
+        <div class="card-header bg-white"><strong><i class="bi bi-activity"></i> Sostén / estiramiento (fijo, no cambia entre semanas)</strong></div>
+        <div class="card-body p-0">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>#</th><th>Ejercicio</th><th style="width:90px">Peso</th><th style="width:90px">Series</th><th style="width:110px">Reps</th><th style="width:110px">Descanso</th></tr></thead>
+                <tbody>
+                    {% for re in rutina.sostenes %}
+                    {% set s = re.lista_semanas()[0] %}
+                    <tr>
+                        <td class="text-muted">{{ re.orden }}</td>
+                        <td>{{ re.ejercicio.nombre }}</td>
+                        <td>{{ s.peso if s and s.peso is not none else '-' }}</td>
+                        <td>{{ s.series if s and s.series is not none else '-' }}</td>
+                        <td>{{ s.repeticiones if s and s.repeticiones else '-' }}</td>
+                        <td>{{ re.descanso or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> Guardar avance</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('users.mis_rutinas') }}">Cancelar</a>
+</form>
+
+<script>
+function sincronizarChecks() {
+    document.querySelectorAll('.check-semana').forEach(function (chk) {
+        const fila = chk.closest('tr');
+        fila.classList.toggle('table-success', chk.checked);
+        fila.querySelectorAll('.semana-input').forEach(function (inp) {
+            if (chk.checked) {
+                inp.setAttribute('readonly', 'readonly');
+            } else {
+                inp.removeAttribute('readonly');
+            }
+        });
+    });
+}
+document.addEventListener('change', function (e) {
+    if (e.target && e.target.classList.contains('check-semana')) sincronizarChecks();
+});
+sincronizarChecks();
+</script>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}Socios — {{ act.nombre }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h2 class="mb-1">{{ act.nombre }}</h2>
+        <span class="text-muted">
+            {% if act.disciplina %}{{ act.disciplina }} · {% endif %}
+            {% if act.entrenador %}Entrenador: <strong>{{ act.entrenador.nombre_completo() }}</strong> · {% endif %}
+            {% if act.cupos %}Cupos: {{ act.cupos }} · {% endif %}
+            {{ act.horarios_resumen() or '' }}
+        </span>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('activities.index') }}">Volver</a>
+</div>
+
+<div class="card stat-card mb-3">
+    <div class="card-header bg-white"><strong><i class="bi bi-person-plus"></i> Agregar socio</strong></div>
+    <div class="card-body">
+        {% if not disponibles %}
+        <p class="text-muted mb-0">No hay socios disponibles para inscribir.</p>
+        {% else %}
+        <form method="post" class="row g-2 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-8">
+                <label class="form-label mb-1">Socio</label>
+                <select name="socio_id" class="form-select" required>
+                    <option value="">Elegí un socio...</option>
+                    {% for m in disponibles %}
+                    <option value="{{ m.id }}">
+                        {{ m.nombre_completo() }} — {{ m.plan.nombre if m.plan else 'sin plan' }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg"></i> Agregar</button>
+            </div>
+        </form>
+        {% endif %}
+        <div class="form-text">Solo aparecen socios con plan completo o que eligieron "Actividades grupales" (el plan es excluyente).</div>
+    </div>
+</div>
+
+<div class="card stat-card">
+    <div class="card-header bg-white">
+        <strong><i class="bi bi-people"></i> Socios inscriptos</strong>
+        <span class="badge bg-primary">{{ inscriptos|length }}</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr><th>Socio</th><th>DNI</th><th>Plan</th><th>Elección</th><th>Inscripción</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for i in inscriptos %}
+                    {% set m = i.miembro %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('admin.editar_miembro', miembro_id=m.id) }}">{{ m.nombre_completo() }}</a>
+                        </td>
+                        <td>{{ m.dni or '-' }}</td>
+                        <td>{{ m.plan.nombre if m.plan else '-' }}</td>
+                        <td>
+                            <span class="badge bg-{{ 'primary' if m.es_mixto() else ('success' if m.orientacion_descripcion() == 'rutina' else 'info') }}">
+                                {{ 'mixto' if m.es_mixto() else m.orientacion_descripcion() }}
+                            </span>
+                        </td>
+                        <td>{{ i.fecha_inscripcion.strftime('%d/%m/%Y') if i.fecha_inscripcion else '-' }}</td>
+                        <td class="text-end">
+                            <form method="post" class="d-inline"
+                                  onsubmit="return confirm('¿Quitar a {{ m.nombre_completo() }} de la actividad?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="quitar" value="1">
+                                <input type="hidden" name="inscripcion_id" value="{{ i.id }}">
+                                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-person-dash"></i> Quitar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="text-center text-muted">Sin socios inscriptos.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

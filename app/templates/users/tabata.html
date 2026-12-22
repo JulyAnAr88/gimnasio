@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+{% block title %}Reloj Tabata{% endblock %}
+{% block page_title %}Reloj Tabata{% endblock %}
+{% block content %}
+<h3 class="mb-4"><i class="bi bi-stopwatch"></i> Reloj Tabata</h3>
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card stat-card">
+            <div class="card-header bg-white"><strong>Configuración</strong></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label">Preparación (s)</label>
+                        <input type="number" min="0" id="cfg-prep" class="form-control" value="10">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Trabajo (s)</label>
+                        <input type="number" min="1" id="cfg-work" class="form-control" value="20">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Descanso (s)</label>
+                        <input type="number" min="0" id="cfg-rest" class="form-control" value="10">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Ciclos por serie</label>
+                        <input type="number" min="1" id="cfg-cycles" class="form-control" value="8">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Series</label>
+                        <input type="number" min="1" id="cfg-sets" class="form-control" value="1">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Descanso entre series (s)</label>
+                        <input type="number" min="0" id="cfg-setrest" class="form-control" value="60">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Enfriamiento (s)</label>
+                        <input type="number" min="0" id="cfg-cooldown" class="form-control" value="20">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Sonido</label>
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" id="cfg-sound" checked>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Ejercicios (uno por línea)</label>
+                        <textarea id="cfg-exercises" class="form-control" rows="4">{% if rutina %}{% for dia in rutina.dias %}{% for re in dia.ejercicios %}{{ re.ejercicio.nombre }}
+{% endfor %}{% endfor %}{% endif %}</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card stat-card">
+            <div class="card-body text-center py-5" id="tabata-stage">
+                <h5 class="text-uppercase text-muted mb-2" id="phase-label">Listo</h5>
+                <div class="display-1 fw-bold" id="timer-display" style="color: var(--corpo-dark);">00:00</div>
+                <div class="mb-2" id="exercise-display">&nbsp;</div>
+                <div class="text-muted mb-4" id="round-display">Configurá y presioná Iniciar</div>
+                <div class="d-flex justify-content-center gap-2">
+                    <button class="btn btn-primary btn-lg" id="btn-start"><i class="bi bi-play-fill"></i> Iniciar</button>
+                    <button class="btn btn-outline-secondary btn-lg" id="btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Reiniciar</button>
+                </div>
+            </div>
+        </div>
+        <div class="card stat-card mt-3">
+            <div class="card-body">
+                <div class="progress" style="height:12px">
+                    <div class="progress-bar" id="total-progress" style="width:0%"></div>
+                </div>
+                <small class="text-muted" id="total-info">Sin iniciar</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const phaseLabel = $('phase-label');
+    const display = $('timer-display');
+    const exerciseDisplay = $('exercise-display');
+    const roundDisplay = $('round-display');
+    const totalProgress = $('total-progress');
+    const totalInfo = $('total-info');
+    const btnStart = $('btn-start');
+    const btnReset = $('btn-reset');
+
+    let phases = [];
+    let index = 0;
+    let remaining = 0;
+    let running = false;
+    let endAt = 0;
+    let ticker = null;
+    let exercises = [];
+    let audioCtx = null;
+
+    function num(id, min) {
+        let v = parseInt($(id).value, 10);
+        if (isNaN(v) || v < min) v = min;
+        return v;
+    }
+
+    function loadExercises() {
+        exercises = $('cfg-exercises').value.split('\n').map(s => s.trim()).filter(Boolean);
+    }
+
+    function buildPhases() {
+        const prep = num('cfg-prep', 0);
+        const work = num('cfg-work', 1);
+        const rest = num('cfg-rest', 0);
+        const cycles = num('cfg-cycles', 1);
+        const sets = num('cfg-sets', 1);
+        const setRest = num('cfg-setrest', 0);
+        const cooldown = num('cfg-cooldown', 0);
+        const list = [];
+        if (prep > 0) list.push({ tipo: 'prep', dur: prep, label: 'Preparación' });
+        for (let s = 1; s <= sets; s++) {
+            for (let c = 1; c <= cycles; c++) {
+                list.push({ tipo: 'work', dur: work, label: '¡Trabajo!', set: s, ciclo: c });
+                if (c < cycles && rest > 0) list.push({ tipo: 'rest', dur: rest, label: 'Descanso', set: s, ciclo: c });
+            }
+            if (s < sets && setRest > 0) list.push({ tipo: 'setrest', dur: setRest, label: 'Descanso entre series', set: s });
+        }
+        if (cooldown > 0) list.push({ tipo: 'cooldown', dur: cooldown, label: 'Enfriamiento' });
+        return list;
+    }
+
+    function beep(freq, dur) {
+        if (!$('cfg-sound').checked) return;
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.frequency.value = freq;
+            osc.type = 'sine';
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+            osc.start();
+            osc.stop(audioCtx.currentTime + dur);
+        } catch (e) { /* sin audio */ }
+    }
+
+    function fmt(sec) {
+        sec = Math.max(0, Math.round(sec));
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return m + ':' + s;
+    }
+
+    function currentExercise() {
+        if (!exercises.length) return '';
+        return exercises[(index) % exercises.length];
+    }
+
+    function render() {
+        const p = phases[index];
+        if (!p) {
+            phaseLabel.textContent = '¡Completado!';
+            display.textContent = '00:00';
+            exerciseDisplay.textContent = '';
+            roundDisplay.textContent = 'Buen trabajo';
+            totalProgress.style.width = '100%';
+            totalProgress.className = 'progress-bar bg-success';
+            return;
+        }
+        phaseLabel.textContent = p.label;
+        display.textContent = fmt(remaining);
+        totalProgress.className = 'progress-bar ' + (p.tipo === 'work' ? 'bg-danger' : (p.tipo === 'rest' || p.tipo === 'setrest' ? 'bg-success' : 'bg-warning'));
+        if (p.tipo === 'work') {
+            exerciseDisplay.textContent = currentExercise();
+        } else if (p.tipo === 'prep' || p.tipo === 'cooldown') {
+            exerciseDisplay.innerHTML = '&nbsp;';
+        } else {
+            exerciseDisplay.textContent = 'Recuperate';
+        }
+        let info = '';
+        if (p.set) info += 'Serie ' + p.set + '/' + totalSets() + ' · ';
+        if (p.ciclo) info += 'Ciclo ' + p.ciclo + '/' + totalCycles();
+        roundDisplay.textContent = info || p.label;
+        const done = elapsed();
+        const total = totalDuration();
+        const pct = total ? Math.min(100, Math.round(done * 100 / total)) : 0;
+        totalProgress.style.width = pct + '%';
+        totalInfo.textContent = 'Fase ' + (index + 1) + ' de ' + phases.length + ' · ' + fmt(done) + ' / ' + fmt(total);
+    }
+
+    function totalSets() { return num('cfg-sets', 1); }
+    function totalCycles() { return num('cfg-cycles', 1); }
+    function totalDuration() { return phases.reduce((a, p) => a + p.dur, 0); }
+    function elapsed() {
+        let e = 0;
+        for (let i = 0; i < index; i++) e += phases[i].dur;
+        e += (phases[index] ? phases[index].dur - remaining : 0);
+        return e;
+    }
+
+    function tick() {
+        if (!running) return;
+        remaining = (endAt - Date.now()) / 1000;
+        while (remaining <= 0 && index < phases.length) {
+            const restante = -remaining;
+            index += 1;
+            if (index >= phases.length) {
+                stop(true);
+                render();
+                return;
+            }
+            const p = phases[index];
+            beep(p.tipo === 'work' ? 880 : 520, 0.25);
+            endAt = Date.now() + p.dur * 1000 - restante * 1000;
+            remaining = (endAt - Date.now()) / 1000;
+        }
+        if (remaining <= 3.2 && remaining > 0 && Math.round(remaining * 10) % 10 === 0) {
+            beep(660, 0.08);
+        }
+        render();
+    }
+
+    function start() {
+        loadExercises();
+        if (!phases.length || index >= phases.length) {
+            phases = buildPhases();
+            if (!phases.length) return;
+            index = 0;
+        }
+        remaining = phases[index].dur;
+        endAt = Date.now() + remaining * 1000;
+        running = true;
+        beep(880, 0.2);
+        btnStart.innerHTML = '<i class="bi bi-pause-fill"></i> Pausar';
+        if (ticker) clearInterval(ticker);
+        ticker = setInterval(tick, 100);
+        render();
+    }
+
+    function pause() {
+        running = false;
+        remaining = (endAt - Date.now()) / 1000;
+        if (ticker) clearInterval(ticker);
+        ticker = null;
+        btnStart.innerHTML = '<i class="bi bi-play-fill"></i> Continuar';
+        render();
+    }
+
+    function stop(done) {
+        running = false;
+        if (ticker) clearInterval(ticker);
+        ticker = null;
+        if (done) {
+            index = phases.length;
+        }
+        btnStart.innerHTML = '<i class="bi bi-play-fill"></i> Iniciar';
+    }
+
+    btnStart.addEventListener('click', function () {
+        if (running) { pause(); } else { start(); }
+    });
+
+    btnReset.addEventListener('click', function () {
+        stop(false);
+        phases = [];
+        index = 0;
+        remaining = 0;
+        phaseLabel.textContent = 'Listo';
+        display.textContent = '00:00';
+        exerciseDisplay.innerHTML = '&nbsp;';
+        roundDisplay.textContent = 'Configurá y presioná Iniciar';
+        totalProgress.style.width = '0%';
+        totalProgress.className = 'progress-bar';
+        totalInfo.textContent = 'Sin iniciar';
+    });
+})();
+</script>
+{% endblock %}

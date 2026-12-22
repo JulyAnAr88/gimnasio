@@ -1,0 +1,410 @@
+{% extends 'base.html' %}
+{% block title %}Mis pagos{% endblock %}
+{% block page_title %}Mis pagos{% endblock %}
+{% block content %}
+
+{# ============ SOY MIEMBRO DE UNA FAMILIA (no responsable) ============ #}
+{% if familia and not es_responsable %}
+<div class="card stat-card mb-3">
+    <div class="card-body">
+        <h6 class="text-muted">Tu familia</h6>
+        <p class="mb-1">
+            <strong>{{ familia.nombre }}</strong>
+            <span class="badge bg-primary">Responsable: {{ familia.responsable.nombre_mostrar or familia.responsable.nombre_completo() }}</span>
+        </p>
+        <p class="mb-0 small text-muted">
+            Tu plan: <strong>{{ miembro.plan.nombre if miembro.plan else 'sin plan' }}</strong>.
+            La cuota la gestiona el responsable de la familia; no tenés que pagar desde acá.
+        </p>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+    {# ============ ESTADO ============ #}
+    <div class="col-lg-5">
+        <div class="card stat-card">
+            <div class="card-body">
+                <h6 class="text-muted">Estado de membresía</h6>
+                {% if miembro.estado_membresia == 'activa' and miembro.fecha_vencimiento_membresia %}
+                <p class="mb-1"><span class="badge bg-success">Activa</span></p>
+                <p class="mb-0 small">Vence el {{ miembro.fecha_vencimiento_membresia.strftime('%d/%m/%Y') }}</p>
+                {% elif miembro.estado_membresia == 'vencida' %}
+                <p class="mb-0"><span class="badge bg-danger">Vencida</span></p>
+                {% else %}
+                <p class="mb-0"><span class="badge bg-secondary">{{ miembro.estado_membresia|title }}</span></p>
+                {% endif %}
+                {% if miembro.plan %}
+                <hr>
+                <h6 class="text-muted">Plan actual</h6>
+                <p class="mb-0">
+                    {{ miembro.plan.nombre }}
+                    {% if miembro.plan.es_familiar() %}
+                    <span class="badge bg-primary">Responsable de pago</span>
+                    {% else %}
+                    — ${{ '%.0f'|format(miembro.plan.precio) }}
+                    {% endif %}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+        {# ============ HISTORIAL ============ #}
+        <div class="card stat-card mt-3">
+            <div class="card-header bg-white"><strong>Historial de pagos</strong></div>
+            <div class="table-responsive">
+                <table class="table table-striped mb-0 table-sm">
+                    <thead>
+                        <tr><th>Fecha</th><th>Período</th><th>Monto</th><th>Método</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for p in historial %}
+                        <tr>
+                            <td>{{ p.fecha_pago.strftime('%d/%m/%Y') }}</td>
+                            <td>{{ p.periodo or '-' }}</td>
+                            <td>${{ '%.0f'|format(p.monto) }}</td>
+                            <td>{{ p.metodo|title }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted">Sin pagos registrados</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        {# ============ PAGAR CUOTA (solo si puede pagar) ============ #}
+        {% if puede_pagar %}
+        <div class="card stat-card">
+            <div class="card-body">
+                <h5>Pagar cuota</h5>
+                {% if cuota > 0 %}
+                <p class="mb-2">Monto a pagar: <strong id="monto-pagar">${{ '%.0f'|format(cuota) }}</strong></p>
+                {% if en_mora %}
+                <p class="small text-danger mb-2">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    Pasado el día {{ dia_limite }} se aplica un recargo de ${{ recargo_mora }} por plan
+                    y se pierde el descuento familiar.
+                </p>
+                {% endif %}
+                <form method="post" action="{{ url_for('pagos.iniciar') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label">Período</label>
+                        <select name="periodo" class="form-select">
+                            {% for p in periodos %}
+                            <option value="{{ p }}">{{ p }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-credit-card"></i> Pagar con MercadoPago
+                    </button>
+                </form>
+                {% else %}
+                <p class="text-muted mb-0">No hay cuotas pendientes.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {# ============ FAMILIA ============ #}
+        {% set plan_rota = (not familia) and miembro.plan and miembro.plan.es_familiar() %}
+        {% if es_responsable or not familia %}
+        <div class="card stat-card mt-3 {{ 'border-primary' if es_responsable }}" id="familia-card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <strong><i class="bi bi-people"></i> {{ 'Tu familia' if es_responsable else 'Plan familiar' }}</strong>
+                {% if es_responsable %}
+                <span class="badge bg-primary">{{ familia.miembros|length }} socios</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+
+                {% if es_responsable %}
+                {# ---- Familia existente: resumen + acciones ---- #}
+                <div id="familia-actual">
+                    <p class="mb-2">
+                        <strong>{{ familia.nombre }}</strong> ·
+                        Cuota actual: <strong>${{ '%.0f'|format(cuota) }}</strong>
+                        {% if en_mora %}<span class="text-danger small">(con recargo por mora)</span>{% endif %}
+                    </p>
+                    <table class="table table-sm">
+                        <thead><tr><th>Miembro</th><th>Plan</th></tr></thead>
+                        <tbody>
+                            <tr class="table-light">
+                                <td>{{ miembro.nombre_mostrar or miembro.nombre_completo() }} <span class="badge bg-primary">Vos (responsable)</span></td>
+                                <td>
+                                    {{ miembro.plan.nombre if miembro.plan else '-' }}
+                                    {% if miembro.plan and miembro.plan.es_familiar() %}
+                                    <span class="text-muted small">(solo pago)</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% for fila in miembros_editor %}
+                            <tr>
+                                <td>{{ fila.miembro.nombre_mostrar or fila.miembro.nombre_completo() }}</td>
+                                <td>{{ fila.plan.nombre if fila.plan else '-' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-editar-familia">
+                        <i class="bi bi-pencil"></i> Editar familia
+                    </button>
+                    <form method="post" action="{{ url_for('pagos.familia_eliminar') }}" class="d-inline"
+                          onsubmit="return confirm('¿Eliminar la familia? Los miembros conservan sus planes.')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-trash"></i> Eliminar familia
+                        </button>
+                    </form>
+                </div>
+                {% elif plan_rota %}
+                <p class="text-warning small mb-0">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    Tenés el plan familiar pero no hay familia cargada. Contactá al gimnasio.
+                </p>
+                {% else %}
+                {# ---- Sin familia: tildar el checkbox abre el editor ---- #}
+                <div id="check-responsable-box">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="check-responsable">
+                        <label class="form-check-label" for="check-responsable">
+                            Soy responsable de pago familiar (quiero pagar la cuota de mi familia)
+                        </label>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        Al tildarlo se abre el editor: buscás los miembros de tu familia
+                        (mínimo 2 además de vos) y elegís el plan de cada uno. El monto se
+                        calcula en vivo según tu elección.
+                    </p>
+                </div>
+                {% endif %}
+
+                {% if not plan_rota %}
+                {# ---- Editor de familia (compartido: crear / editar) ---- #}
+                <div id="editor-familia" style="display:none;">
+                    <form method="post" action="{{ url_for('pagos.familia_guardar') }}" id="form-familia">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2">
+                            <label class="form-label small">Nombre de la familia</label>
+                            <input type="text" name="nombre_familia" class="form-control form-control-sm"
+                                   value="{{ familia.nombre if familia else '' }}"
+                                   placeholder="Familia {{ miembro.apellido }}">
+                        </div>
+                        <label class="form-label small">Agregar miembros (mínimo 2 además de vos)</label>
+                        <div class="input-group input-group-sm mb-2">
+                            <input type="text" id="buscador-socios" class="form-control"
+                                   placeholder="Buscar por nombre o DNI…">
+                            <button class="btn btn-outline-primary" type="button" id="btn-buscar">Buscar</button>
+                        </div>
+                        <div id="resultados-busqueda" class="list-group mb-2" style="max-height:180px; overflow:auto;"></div>
+
+                        <table class="table table-sm" id="tabla-miembros">
+                            <thead><tr><th>Miembro</th><th>Plan</th><th></th></tr></thead>
+                            <tbody>
+                                {% set plan_resp = miembro.plan.id if miembro.plan and not miembro.plan.es_familiar() else 0 %}
+                                <tr class="table-light" data-responsable="1">
+                                    <td>Vos (responsable) <span class="badge bg-primary">Paga</span></td>
+                                    <td>
+                                        <select name="responsable_plan_id" id="plan-responsable" class="form-select form-select-sm">
+                                            <option value="">Solo responsable (solo pago)</option>
+                                            {% for p in planes %}
+                                            <option value="{{ p.id }}" {{ 'selected' if plan_resp == p.id }}>
+                                                {{ p.nombre }} (${{ '%.0f'|format(p.precio) }})
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                    </td>
+                                    <td class="text-muted small text-center" title="Tu plan es opcional">—</td>
+                                </tr>
+                                {% for fila in miembros_editor %}
+                                <tr data-miembro-id="{{ fila.miembro.id }}">
+                                    <td>
+                                        {{ fila.miembro.nombre_mostrar or fila.miembro.nombre_completo() }}
+                                        <input type="hidden" name="miembro_id" value="{{ fila.miembro.id }}">
+                                    </td>
+                                    <td>
+                                        <select name="plan_id" class="form-select form-select-sm">
+                                            {% for p in planes %}
+                                            <option value="{{ p.id }}" {{ 'selected' if fila.plan and fila.plan.id == p.id }}>
+                                                {{ p.nombre }} (${{ '%.0f'|format(p.precio) }})
+                                            </option>
+                                            {% endfor %}
+                                        </select>
+                                    </td>
+                                    <td><button type="button" class="btn btn-sm btn-outline-danger quitar-miembro">✕</button></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+
+                        <p class="small mb-2">
+                            Seleccionados: <strong id="contador-miembros">{{ miembros_editor|length }}</strong> / mínimo 2 ·
+                            Monto estimado: <strong id="monto-estimado">$0</strong>
+                        </p>
+                        <button type="submit" class="btn btn-primary btn-sm" id="btn-guardar-familia" disabled>
+                            <i class="bi bi-check-lg"></i> Guardar familia
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-cancelar-editar">Cancelar</button>
+                    </form>
+                </div>
+                {% endif %}
+
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{# ============ DICCIONARIO DE PLANES PARA EL JS ============ #}
+<script id="planes-json" type="application/json">{{ planes_json|safe }}</script>
+
+<script>
+(function () {
+    const cfg = JSON.parse(document.getElementById('planes-json').textContent);
+    const form = document.getElementById('form-familia');
+    const editor = document.getElementById('editor-familia');
+    const actual = document.getElementById('familia-actual');
+    const check = document.getElementById('check-responsable');
+    const checkBox = document.getElementById('check-responsable-box');
+    const tbody = document.querySelector('#tabla-miembros tbody');
+
+    function mostrarEditor() {
+        if (!editor) return;
+        editor.style.display = '';
+        if (actual) actual.style.display = 'none';
+        if (checkBox) checkBox.style.display = 'none';
+        editor.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        const primero = document.getElementById('buscador-socios');
+        if (primero) primero.focus();
+    }
+
+    function ocultarEditor() {
+        if (!editor) return;
+        editor.style.display = 'none';
+        if (actual) { actual.style.display = ''; return; }
+        // Creación: volver al checkbox
+        if (check) check.checked = false;
+        if (checkBox) checkBox.style.display = '';
+    }
+
+    // Al tildar "soy responsable" se abre el editor de familia de inmediato
+    if (check) {
+        check.addEventListener('change', function () {
+            if (this.checked) mostrarEditor();
+            else ocultarEditor();
+        });
+    }
+    const btnEditar = document.getElementById('btn-editar-familia');
+    if (btnEditar) btnEditar.addEventListener('click', mostrarEditor);
+    const btnCancelar = document.getElementById('btn-cancelar-editar');
+    if (btnCancelar) btnCancelar.addEventListener('click', ocultarEditor);
+
+    function montoDe(plan) {
+        return cfg.enMora ? plan.precio + cfg.recargo
+                          : Math.max(plan.precio - cfg.descuento, 0);
+    }
+
+    function calcularMonto() {
+        let total = 0;
+        let n = 0;
+        // Plan propio del responsable (opcional): suma al monto, no cuenta como miembro
+        const selResp = document.getElementById('plan-responsable');
+        if (selResp && selResp.value) {
+            const planR = cfg.planes.find(p => p.id === parseInt(selResp.value));
+            if (planR) total += montoDe(planR);
+        }
+        // Miembros (cada uno con su plan): cuentan para el mínimo y el monto
+        const filas = tbody ? tbody.querySelectorAll('tr:not([data-responsable])') : [];
+        filas.forEach(tr => {
+            const sel = tr.querySelector('select[name="plan_id"]');
+            if (!sel) return;
+            const plan = cfg.planes.find(p => p.id === parseInt(sel.value));
+            if (!plan) return;
+            n++;
+            total += montoDe(plan);
+        });
+        const est = document.getElementById('monto-estimado');
+        if (est) est.textContent = '$' + Math.round(total);
+        const cont = document.getElementById('contador-miembros');
+        if (cont) cont.textContent = n;
+        const btn = document.getElementById('btn-guardar-familia');
+        if (btn) btn.disabled = n < cfg.minMiembros;
+        return n;
+    }
+
+    const selResponsable = document.getElementById('plan-responsable');
+    if (selResponsable) selResponsable.addEventListener('change', calcularMonto);
+
+    if (tbody) {
+        tbody.addEventListener('change', calcularMonto);
+        tbody.addEventListener('click', function (e) {
+            if (e.target.classList.contains('quitar-miembro')) {
+                e.target.closest('tr').remove();
+                calcularMonto();
+            }
+        });
+        calcularMonto();
+    }
+
+    // Validación mínima antes de enviar
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            if (calcularMonto() < cfg.minMiembros) {
+                e.preventDefault();
+                alert('El plan familiar requiere al menos 2 miembros además de vos.');
+            }
+        });
+    }
+
+    // Buscador de socios
+    const input = document.getElementById('buscador-socios');
+    const btnBuscar = document.getElementById('btn-buscar');
+    const caja = document.getElementById('resultados-busqueda');
+    function buscar() {
+        const q = (input.value || '').trim();
+        if (q.length < 2) { caja.innerHTML = ''; return; }
+        fetch('{{ url_for("pagos.familia_buscar") }}?q=' + encodeURIComponent(q))
+            .then(r => r.json())
+            .then(data => {
+                caja.innerHTML = '';
+                data.resultados.forEach(r => {
+                    const ya = tbody.querySelector('tr[data-miembro-id="' + r.id + '"]');
+                    const item = document.createElement('div');
+                    item.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center py-1';
+                    item.innerHTML = '<span>' + r.nombre + (r.dni ? ' · DNI ' + r.dni : '') +
+                        ' <small class="text-muted">(' + r.plan + ')</small></span>';
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-sm ' + (r.disponible && !ya ? 'btn-outline-primary' : 'btn-outline-secondary');
+                    btn.textContent = ya ? 'Agregado' : (r.disponible ? 'Agregar' : 'No disponible');
+                    btn.disabled = !r.disponible || !!ya;
+                    btn.addEventListener('click', () => agregarMiembro(r));
+                    item.appendChild(btn);
+                    caja.appendChild(item);
+                });
+            })
+            .catch(() => { caja.innerHTML = ''; });
+    }
+    if (btnBuscar) btnBuscar.addEventListener('click', buscar);
+    if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
+
+    function agregarMiembro(r) {
+        if (!tbody) return;
+        const tr = document.createElement('tr');
+        tr.dataset.miembroId = r.id;
+        tr.innerHTML =
+            '<td>' + r.nombre + ' <input type="hidden" name="miembro_id" value="' + r.id + '"></td>' +
+            '<td><select name="plan_id" class="form-select form-select-sm">' +
+            cfg.planes.map(p => '<option value="' + p.id + '">' + p.nombre + ' ($' + Math.round(p.precio) + ')</option>').join('') +
+            '</select></td>' +
+            '<td><button type="button" class="btn btn-sm btn-outline-danger quitar-miembro">✕</button></td>';
+        tbody.appendChild(tr);
+        calcularMonto();
+    }
+})();
+</script>
+{% endblock %}

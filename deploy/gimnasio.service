@@ -1,0 +1,22 @@
+# Plantilla para GitHub (rutas genéricas).
+# En el servidor se usa deploy/gimnasio.service.local (gitignored), que tiene
+# las rutas reales del proyecto. Para instalar:
+#   sudo cp deploy/gimnasio.service.local /etc/systemd/system/gimnasio.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now gimnasio.service
+[Unit]
+Description=Gimnasio - aplicacion Flask (gunicorn, puerto 5000)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/gimnasio
+EnvironmentFile=/opt/gimnasio/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/gimnasio/venv/bin/gunicorn --workers 1 --threads 8 --bind 0.0.0.0:5000 --timeout 60 app:create_app()
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

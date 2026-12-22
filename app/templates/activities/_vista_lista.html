@@ -1,0 +1,31 @@
+<div class="table-responsive">
+    <table class="table table-striped bg-white">
+        <thead>
+            <tr><th>Nombre</th><th>Disciplina</th><th>Cupos</th><th>Entrenador</th><th>Horarios</th><th>Activa</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for a in actividades %}
+            <tr>
+                <td>{{ a.nombre }}</td>
+                <td>{{ a.disciplina or '-' }}</td>
+                <td>{{ a.cupos or '-' }}</td>
+                <td>{{ a.entrenador.nombre_completo() if a.entrenador else '-' }}</td>
+                <td class="small">{{ a.horarios_resumen() or '-' }}</td>
+                <td>{{ 'Sí' if a.activa else 'No' }}</td>
+                <td class="text-end">
+                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('activities.socios', actividad_id=a.id) }}">
+                        <i class="bi bi-people"></i> Socios ({{ a.inscripciones|selectattr('activa')|list|length }})
+                    </a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('activities.editar', actividad_id=a.id) }}">Editar</a>
+                    <form method="post" action="{{ url_for('activities.eliminar', actividad_id=a.id) }}" class="d-inline" onsubmit="return confirm('¿Eliminar?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-outline-danger">Eliminar</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted">Sin actividades</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

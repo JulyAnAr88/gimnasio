@@ -1,0 +1,162 @@
+{% from 'partials/calendario_semanal.html' import calendario %}
+<div class="card stat-card">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <strong><i class="bi bi-calendar3"></i> Semana</strong>
+        <span class="text-muted small">
+            Arrastrá una clase a otro día · arrastrá el borde inferior del chip para cambiar la duración (mín. 1 hora)
+        </span>
+    </div>
+    <div class="card-body p-0">
+        {{ calendario(grupos, horas, dias_semana, es_admin=true,
+                      mover_url=url_for('activities.mover_horario', horario_id=0),
+                      duracion_url=url_for('activities.duracion_horario', horario_id=0),
+                      csrf=csrf_token()) }}
+    </div>
+    <div class="card-footer bg-white small text-muted">
+        Horarios en formato 24 hs · las clases se mueven de a 30 minutos · clic en el lápiz para editar la actividad
+    </div>
+</div>
+
+<script>
+(function () {
+    const grid = document.querySelector('.cal-grid.es-admin');
+    if (!grid) return;
+    const csrf = grid.dataset.csrf || '';
+    let arrastrada = null;
+    let aviso = null;
+
+    function notificar(texto, ok) {
+        aviso = aviso || document.getElementById('tablero-aviso');
+        if (!aviso) return;
+        aviso.textContent = texto;
+        aviso.classList.toggle('ok', ok !== false);
+        aviso.classList.add('show');
+        clearTimeout(notificar._t);
+        notificar._t = setTimeout(() => aviso.classList.remove('show'), 2200);
+    }
+
+    function post(url, datos) {
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify(datos)
+        }).then(r => r.json());
+    }
+
+    function actualizarHoras(chip, inicio, fin) {
+        chip.dataset.inicio = inicio;
+        chip.dataset.fin = fin;
+        const label = chip.querySelector('.cal-chip-hora');
+        if (label) label.textContent = inicio + '–' + fin;
+    }
+
+    function actualizarTitulo(chip) {
+        const nombre = chip.querySelector('.cal-chip-nombre');
+        chip.title = (nombre ? nombre.textContent : '') + ' · ' + chip.dataset.dia + ' ' +
+            chip.dataset.inicio + '–' + chip.dataset.fin;
+    }
+
+    /* ---------------- Cambiar de día (drag & drop) ---------------- */
+    grid.querySelectorAll('.cal-chip[draggable]').forEach(chip => {
+        chip.addEventListener('dragstart', e => {
+            arrastrada = chip;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', chip.dataset.horario);
+            chip.classList.add('dragging');
+        });
+        chip.addEventListener('dragend', () => chip.classList.remove('dragging'));
+    });
+
+    grid.querySelectorAll('.cal-columna').forEach(columna => {
+        columna.addEventListener('dragover', e => { e.preventDefault(); columna.classList.add('over'); });
+        columna.addEventListener('dragleave', () => columna.classList.remove('over'));
+        columna.addEventListener('drop', e => {
+            e.preventDefault();
+            columna.classList.remove('over');
+            const id = e.dataTransfer.getData('text/plain');
+            const dia = columna.dataset.dia;
+            if (!id || !arrastrada || arrastrada.dataset.dia === dia) return;
+            const desde = arrastrada.dataset.dia;
+            post(grid.dataset.moverUrl.replace('/0/', '/' + id + '/'), { dia_semana: dia })
+                .then(data => {
+                    if (!data.ok) {
+                        notificar(data.error || 'No se pudo mover la clase.', false);
+                        return;
+                    }
+                    columna.appendChild(arrastrada);
+                    arrastrada.dataset.dia = dia;
+                    actualizarTitulo(arrastrada);
+                    notificar(arrastrada.querySelector('.cal-chip-nombre').textContent +
+                              ': ' + desde + ' → ' + dia);
+                })
+                .catch(() => notificar('No se pudo mover la clase.', false));
+        });
+    });
+
+    /* ---------------- Cambiar duración (redimensionar el chip) ---------------- */
+    function slotPx() {
+        const valor = parseFloat(getComputedStyle(grid).getPropertyValue('--slot'));
+        return isNaN(valor) ? 24 : valor;
+    }
+
+    function guardarDuracion(chip, slots) {
+        const id = chip.dataset.horario;
+        const [hh, mm] = chip.dataset.inicio.split(':').map(Number);
+        const total = hh * 60 + mm + slots * 30;
+        const fin = String(Math.floor(total / 60) % 24).padStart(2, '0') +
+                    ':' + String(total % 60).padStart(2, '0');
+        return post(grid.dataset.duracionUrl.replace('/0/', '/' + id + '/'), { hora_fin: fin })
+            .then(data => {
+                if (data.ok) {
+                    actualizarHoras(chip, data.inicio, data.fin);
+                    actualizarTitulo(chip);
+                    notificar(data.actividad + ': ' + data.inicio + '–' + data.fin);
+                } else {
+                    notificar(data.error || 'No se pudo cambiar la duración.', false);
+                }
+                return data;
+            });
+    }
+
+    grid.querySelectorAll('.cal-chip-resize').forEach(handle => {
+        handle.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
+
+        handle.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            const chip = handle.closest('.cal-chip');
+            const slot = slotPx();
+            const altoInicial = chip.getBoundingClientRect().height;
+            const yInicial = e.clientY;
+            const slotsInicial = Math.max(2, Math.round(altoInicial / slot));
+            let slots = slotsInicial;
+            chip.classList.add('resizing');
+            if (handle.setPointerCapture) handle.setPointerCapture(e.pointerId);
+
+            function mover(ev) {
+                const dy = ev.clientY - yInicial;
+                slots = Math.max(2, Math.min(12, Math.round((altoInicial + dy) / slot)));
+                chip.style.height = 'calc(var(--slot) * ' + slots + ')';
+            }
+            function soltar() {
+                handle.removeEventListener('pointermove', mover);
+                handle.removeEventListener('pointerup', soltar);
+                handle.removeEventListener('pointercancel', soltar);
+                chip.classList.remove('resizing');
+                if (slots === slotsInicial) return;
+                guardarDuracion(chip, slots).then(data => {
+                    if (!data.ok) {
+                        chip.style.height = 'calc(var(--slot) * ' + slotsInicial + ')';
+                    }
+                }).catch(() => {
+                    chip.style.height = 'calc(var(--slot) * ' + slotsInicial + ')';
+                });
+            }
+            handle.addEventListener('pointermove', mover);
+            handle.addEventListener('pointerup', soltar);
+            handle.addEventListener('pointercancel', soltar);
+        });
+    });
+})();
+</script>
+<div id="tablero-aviso" class="tablero-aviso" role="status" aria-live="polite"></div>

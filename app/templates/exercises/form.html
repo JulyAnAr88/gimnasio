@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if ej else 'Nuevo' }} Ejercicio{% endblock %}
+{% block content %}
+<h2 class="mb-4">{{ 'Editar' if ej else 'Nuevo' }} Ejercicio</h2>
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Nombre *</label>
+            <input type="text" name="nombre" class="form-control" value="{{ ej.nombre if ej else '' }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Grupo muscular</label>
+            <input type="text" name="grupo_muscular" class="form-control" value="{{ ej.grupo_muscular if ej else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Categoría</label>
+            <input type="text" name="categoria" class="form-control" value="{{ ej.categoria if ej else '' }}">
+        </div>
+        <div class="col-12">
+            <label class="form-label">Descripción</label>
+            <textarea name="descripcion" class="form-control" rows="2">{{ ej.descripcion if ej else '' }}</textarea>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Instrucciones</label>
+            <textarea name="instrucciones" class="form-control" rows="3">{{ ej.instrucciones if ej else '' }}</textarea>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Imagen URL</label>
+            <input type="text" name="imagen_url" class="form-control" value="{{ ej.imagen_url if ej else '' }}">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">Video URL</label>
+            <input type="text" name="video_url" class="form-control" value="{{ ej.video_url if ej else '' }}">
+        </div>
+        <div class="col-12">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="es_precalentamiento" id="ec" {{ 'checked' if ej and ej.es_precalentamiento }}>
+                <label class="form-check-label" for="ec">Es ejercicio de precalentamiento (EC)</label>
+            </div>
+        </div>
+        <div class="col-12">
+            <button class="btn btn-primary">Guardar</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('exercises.index') }}">Cancelar</a>
+        </div>
+    </div>
+</form>
+{% endblock %}

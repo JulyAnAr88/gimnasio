@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Familias{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Familias</h2>
+    <span class="text-muted small">La familia la configura el socio responsable desde su portal (<em>Mis pagos</em>).</span>
+</div>
+
+{% if familias %}
+<div class="table-responsive">
+    <table class="table table-striped bg-white align-middle">
+        <thead>
+            <tr>
+                <th>Familia</th>
+                <th>Responsable de pago</th>
+                <th>Miembros y plan de cada uno</th>
+                <th>Socios</th>
+                {% if current_user.puede_ver_finanzas() %}
+                <th>Cuota actual</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for fila in familias %}
+            <tr>
+                <td><strong>{{ fila.familia.nombre }}</strong></td>
+                <td>
+                    {{ fila.responsable.nombre_mostrar or fila.responsable.nombre_completo() if fila.responsable else '-' }}
+                    <span class="badge bg-primary">Paga</span>
+                    <br><small class="text-muted">{{ fila.responsable.plan.nombre if fila.responsable and fila.responsable.plan else '' }}</small>
+                </td>
+                <td>
+                    <ul class="mb-0 ps-3">
+                        {% for m in fila.miembros %}
+                        <li>{{ m.nombre_mostrar or m.nombre_completo() }}
+                            — <strong>{{ m.plan.nombre if m.plan else 'sin plan' }}</strong>
+                            {% if m.plan %}(${{ '%.0f'|format(m.plan.precio) }}){% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </td>
+                <td>{{ fila.familia.miembros|length }}</td>
+                {% if current_user.puede_ver_finanzas() %}
+                <td><strong>${{ '%.0f'|format(fila.monto) }}</strong></td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="alert alert-info">Todavía no hay familias cargadas. Los socios responsables las crean desde <em>Mis pagos</em>.</div>
+{% endif %}
+{% endblock %}

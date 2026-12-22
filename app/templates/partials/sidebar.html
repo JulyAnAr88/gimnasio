@@ -1,0 +1,108 @@
+{% set ep = request.endpoint or '' %}
+{% set miembros_eps = ['admin.miembros', 'admin.nuevo_miembro', 'admin.editar_miembro',
+                       'admin.invitar_miembro', 'admin.inscribir_actividad', 'admin.export_planilla_vacia'] %}
+
+<aside class="sidebar" id="sidebar">
+    <a class="sidebar-brand" href="{{ url_for('main.index') }}">
+        <img class="brand-largo" src="{{ url_for('static', filename='img/logo_largo.svg') }}" alt="Logotipo">
+        <img class="brand-corto" src="{{ url_for('static', filename='img/logo_corto.svg') }}" alt="Logotipo">
+    </a>
+
+    {% if current_user.is_admin() %}
+    <nav class="sidebar-nav">
+        <span class="sidebar-heading">General</span>
+        <a class="sidebar-link {{ 'active' if ep == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}">
+            <i class="bi bi-speedometer2"></i><span>Inicio</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep == 'admin.miembros' }}" href="{{ url_for('admin.miembros') }}">
+            <i class="bi bi-people"></i><span>Socios</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('admin.entrenador') }}" href="{{ url_for('admin.entrenadores') }}">
+            <i class="bi bi-person-badge"></i><span>Entrenadores</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('admin.plan') }}" href="{{ url_for('admin.planes') }}">
+            <i class="bi bi-card-checklist"></i><span>Planes</span>
+        </a>
+        {% if current_user.puede_ver_finanzas() %}
+        <a class="sidebar-link {{ 'active' if ep == 'admin.pagos' }}" href="{{ url_for('admin.pagos') }}">
+            <i class="bi bi-cash-coin"></i><span>Pagos</span>
+        </a>
+        {% endif %}
+        <a class="sidebar-link {{ 'active' if ep == 'admin.familias' }}" href="{{ url_for('admin.familias') }}">
+            <i class="bi bi-people"></i><span>Familias</span>
+        </a>
+        {% if current_user.puede_acceder('analitica') %}
+        <a class="sidebar-link {{ 'active' if ep == 'admin.analitica' }}" href="{{ url_for('admin.analitica') }}">
+            <i class="bi bi-graph-up"></i><span>Analítica</span>
+        </a>
+        {% endif %}
+        {% if current_user.puede_acceder('usuarios') %}
+        <a class="sidebar-link {{ 'active' if ep.startswith('admin.usuario') or ep == 'admin.usuarios' }}"
+           href="{{ url_for('admin.usuarios') }}">
+            <i class="bi bi-person-gear"></i><span>Usuarios y accesos</span>
+        </a>
+        {% endif %}
+
+        <span class="sidebar-heading">Entrenamiento</span>
+        <a class="sidebar-link {{ 'active' if ep.startswith('routines.') }}" href="{{ url_for('routines.templates') }}">
+            <i class="bi bi-clipboard2-pulse"></i><span>Plantillas de rutinas</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('exercises.') }}" href="{{ url_for('exercises.index') }}">
+            <i class="bi bi-activity"></i><span>Ejercicios</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('activities.') }}" href="{{ url_for('activities.index') }}">
+            <i class="bi bi-calendar-event"></i><span>Actividades grupales</span>
+        </a>
+    </nav>
+    {% else %}
+    <nav class="sidebar-nav">
+        <span class="sidebar-heading">Mi gimnasio</span>
+        <a class="sidebar-link {{ 'active' if ep == 'users.dashboard' }}" href="{{ url_for('users.dashboard') }}">
+            <i class="bi bi-speedometer2"></i><span>Mi panel</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('users.mis_rutinas') or ep.startswith('users.completar_rutina') }}" href="{{ url_for('users.mis_rutinas') }}">
+            <i class="bi bi-clipboard2-pulse"></i><span>Mi rutina</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('users.actividades') }}" href="{{ url_for('users.actividades') }}">
+            <i class="bi bi-calendar-event"></i><span>Actividades</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('users.tabata') }}" href="{{ url_for('users.tabata') }}">
+            <i class="bi bi-stopwatch"></i><span>Reloj Tabata</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('users.ficha_medica') }}" href="{{ url_for('users.ficha_medica') }}">
+            <i class="bi bi-heart-pulse"></i><span>Ficha médica</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep == 'users.plan' }}" href="{{ url_for('users.plan') }}">
+            <i class="bi bi-card-checklist"></i><span>Mi plan</span>
+        </a>
+        <a class="sidebar-link {{ 'active' if ep.startswith('pagos.') }}" href="{{ url_for('pagos.index') }}">
+            <i class="bi bi-credit-card"></i><span>Mis pagos</span>
+        </a>
+    </nav>
+    {% endif %}
+
+    <div class="sidebar-footer">
+        {% if current_user.is_user() %}
+        <a class="sidebar-user {{ 'active' if ep == 'users.perfil' }}"
+           href="{{ url_for('users.perfil') }}" title="Mi perfil">
+            <i class="bi bi-person-circle"></i>
+            <div class="text-truncate">
+                <div class="fw-semibold text-truncate">{{ current_user.nombre_visible() }}</div>
+                <small class="text-uppercase">Socio · Mi perfil</small>
+            </div>
+        </a>
+        {% else %}
+        <div class="sidebar-user">
+            <i class="bi bi-person-circle"></i>
+            <div class="text-truncate">
+                <div class="fw-semibold text-truncate">{{ current_user.nombre_visible() }}</div>
+                <small class="text-uppercase">{{ 'Administrador' if current_user.is_admin() else 'Entrenador' }}</small>
+            </div>
+        </div>
+        {% endif %}
+        <a class="sidebar-link" href="{{ url_for('auth.logout') }}">
+            <i class="bi bi-box-arrow-right"></i><span>Cerrar sesión</span>
+        </a>
+    </div>
+</aside>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>

@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% block title %}Ficha médica{% endblock %}
+{% block page_title %}Mi ficha médica{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="mb-0">Ficha médica</h3>
+        <span class="text-muted">Necesaria para entrenar de forma segura.</span>
+    </div>
+</div>
+
+{% if not miembro.ficha_medica_completa %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle"></i> Completá tu ficha médica para acceder al resto del portal. Podés actualizarla cuando quieras.
+</div>
+{% endif %}
+
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="card stat-card mb-3">
+        <div class="card-header bg-white"><strong>Mis datos</strong></div>
+        <div class="card-body row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Fecha de nacimiento</label>
+                <input type="date" name="fecha_nacimiento" class="form-control"
+                       value="{{ miembro.fecha_nacimiento.isoformat() if miembro.fecha_nacimiento else '' }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Teléfono</label>
+                <input type="text" name="telefono" class="form-control" value="{{ miembro.telefono or '' }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Dirección</label>
+                <input type="text" name="direccion" class="form-control" value="{{ miembro.direccion or '' }}">
+            </div>
+        </div>
+    </div>
+
+    <div class="card stat-card mb-3">
+        <div class="card-header bg-white"><strong>Condiciones médicas</strong></div>
+        <div class="card-body">
+            {% set seleccionadas = miembro.condiciones_activas()|map(attribute='id_condicion_medica')|list %}
+            {% for categoria, items in condiciones|groupby('categoria') %}
+            <div class="mb-2">
+                <div class="text-muted small text-uppercase">{{ categoria or 'Otras' }}</div>
+                <div class="row row-cols-1 row-cols-md-3 g-1">
+                    {% for c in items %}
+                    <div class="col">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="condiciones" value="{{ c.id }}"
+                                   id="cond_{{ c.id }}" {{ 'checked' if c.id in seleccionadas }}>
+                            <label class="form-check-label" for="cond_{{ c.id }}">{{ c.nombre }}</label>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card stat-card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <strong>Alergias</strong>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="add-alergia"><i class="bi bi-plus"></i> Agregar</button>
+        </div>
+        <div class="card-body">
+            <div id="alergias-body">
+                {% for a in miembro.alergias if a.activa %}
+                <div class="row g-2 align-items-end mb-2 fila-alergia">
+                    <div class="col-md-3">
+                        <select name="alergia_tipo" class="form-select form-select-sm">
+                            {% for t in ['medicamento', 'alimento', 'ambiental', 'otra'] %}
+                            <option value="{{ t }}" {{ 'selected' if a.tipo == t }}>{{ t }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4"><input type="text" name="alergia_descripcion" class="form-control form-control-sm" placeholder="Descripción" value="{{ a.descripcion }}"></div>
+                    <div class="col-md-4"><input type="text" name="alergia_reaccion" class="form-control form-control-sm" placeholder="Reacción" value="{{ a.reaccion or '' }}"></div>
+                    <div class="col-md-1"><button type="button" class="btn btn-sm btn-outline-danger rm-fila w-100">&times;</button></div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="text-muted small" id="alergias-vacio">Sin alergias cargadas.</div>
+        </div>
+    </div>
+
+    <div class="card stat-card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <strong>Medicamentos</strong>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="add-medicamento"><i class="bi bi-plus"></i> Agregar</button>
+        </div>
+        <div class="card-body">
+            <div id="medicamentos-body">
+                {% for m in miembro.medicamentos if m.activa %}
+                <div class="row g-2 align-items-end mb-2 fila-medicamento">
+                    <div class="col-md-4"><input type="text" name="medicamento_nombre" class="form-control form-control-sm" placeholder="Nombre" value="{{ m.nombre }}"></div>
+                    <div class="col-md-3"><input type="text" name="medicamento_dosis" class="form-control form-control-sm" placeholder="Dosis" value="{{ m.dosis or '' }}"></div>
+                    <div class="col-md-2"><input type="text" name="medicamento_frecuencia" class="form-control form-control-sm" placeholder="Frecuencia" value="{{ m.frecuencia or '' }}"></div>
+                    <div class="col-md-2"><input type="text" name="medicamento_motivo" class="form-control form-control-sm" placeholder="Motivo" value="{{ m.motivo or '' }}"></div>
+                    <div class="col-md-1"><button type="button" class="btn btn-sm btn-outline-danger rm-fila w-100">&times;</button></div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="text-muted small" id="medicamentos-vacio">Sin medicamentos cargados.</div>
+        </div>
+    </div>
+
+    <div class="card stat-card mb-3">
+        <div class="card-header bg-white"><strong>Contacto de emergencia</strong></div>
+        <div class="card-body row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Nombre y apellido</label>
+                <input type="text" name="contacto_emergencia_nombre" class="form-control" value="{{ miembro.contacto_emergencia_nombre or '' }}">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Teléfono</label>
+                <input type="text" name="contacto_emergencia_telefono" class="form-control" value="{{ miembro.contacto_emergencia_telefono or '' }}">
+            </div>
+            <div class="col-12">
+                <label class="form-label">Observaciones médicas</label>
+                <textarea name="observaciones_medicas" class="form-control" rows="3" placeholder="Lesiones, cirugías, indicaciones del médico...">{{ miembro.observaciones_medicas or '' }}</textarea>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> Guardar ficha médica</button>
+</form>
+
+<script>
+function actualizarVacios() {
+    document.getElementById('alergias-vacio').style.display =
+        document.querySelectorAll('.fila-alergia').length ? 'none' : 'block';
+    document.getElementById('medicamentos-vacio').style.display =
+        document.querySelectorAll('.fila-medicamento').length ? 'none' : 'block';
+}
+function enlazarEliminar(contenedor) {
+    contenedor.querySelectorAll('.rm-fila').forEach(function (b) {
+        b.onclick = function () { b.closest('.fila-alergia, .fila-medicamento').remove(); actualizarVacios(); };
+    });
+}
+document.getElementById('add-alergia').addEventListener('click', function () {
+    const div = document.createElement('div');
+    div.className = 'row g-2 align-items-end mb-2 fila-alergia';
+    div.innerHTML =
+        '<div class="col-md-3"><select name="alergia_tipo" class="form-select form-select-sm">' +
+        '<option value="medicamento">medicamento</option><option value="alimento">alimento</option>' +
+        '<option value="ambiental">ambiental</option><option value="otra">otra</option></select></div>' +
+        '<div class="col-md-4"><input type="text" name="alergia_descripcion" class="form-control form-control-sm" placeholder="Descripción"></div>' +
+        '<div class="col-md-4"><input type="text" name="alergia_reaccion" class="form-control form-control-sm" placeholder="Reacción"></div>' +
+        '<div class="col-md-1"><button type="button" class="btn btn-sm btn-outline-danger rm-fila w-100">&times;</button></div>';
+    document.getElementById('alergias-body').appendChild(div);
+    enlazarEliminar(div); actualizarVacios();
+});
+document.getElementById('add-medicamento').addEventListener('click', function () {
+    const div = document.createElement('div');
+    div.className = 'row g-2 align-items-end mb-2 fila-medicamento';
+    div.innerHTML =
+        '<div class="col-md-4"><input type="text" name="medicamento_nombre" class="form-control form-control-sm" placeholder="Nombre"></div>' +
+        '<div class="col-md-3"><input type="text" name="medicamento_dosis" class="form-control form-control-sm" placeholder="Dosis"></div>' +
+        '<div class="col-md-2"><input type="text" name="medicamento_frecuencia" class="form-control form-control-sm" placeholder="Frecuencia"></div>' +
+        '<div class="col-md-2"><input type="text" name="medicamento_motivo" class="form-control form-control-sm" placeholder="Motivo"></div>' +
+        '<div class="col-md-1"><button type="button" class="btn btn-sm btn-outline-danger rm-fila w-100">&times;</button></div>';
+    document.getElementById('medicamentos-body').appendChild(div);
+    enlazarEliminar(div); actualizarVacios();
+});
+enlazarEliminar(document);
+actualizarVacios();
+</script>
+{% endblock %}

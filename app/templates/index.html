@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Gimnasio - Centro de Entrenamiento{% endblock %}
+{% block content %}
+<div class="hero py-5 text-center">
+    <h1 class="display-4 fw-bold">TU GIMNASIO</h1>
+    <p class="lead">CENTRO DE ENTRENAMIENTO CORPORAL</p>
+    <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-lg mt-3">Ingresar</a>
+</div>
+{% endblock %}

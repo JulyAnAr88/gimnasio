@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Entrenadores{% endblock %}
+{% block page_title %}Entrenadores{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0">Entrenadores</h3>
+    <a class="btn btn-primary" href="{{ url_for('admin.nuevo_entrenador') }}">
+        <i class="bi bi-person-plus"></i> Nuevo entrenador
+    </a>
+</div>
+<div class="card stat-card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr><th>Entrenador</th><th>DNI</th><th>Especialidad</th><th>Actividades</th><th>Contacto</th><th>Estado</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for e in entrenadores %}
+                    <tr>
+                        <td><strong>{{ e.nombre_completo() }}</strong></td>
+                        <td>{{ e.dni or '-' }}</td>
+                        <td>{{ e.especialidad or '-' }}</td>
+                        <td>
+                            {% set acts = e.actividades|selectattr('activa')|list %}
+                            {% if acts %}
+                                {% for a in acts %}
+                                <a class="badge bg-info text-dark text-decoration-none"
+                                   href="{{ url_for('activities.editar', actividad_id=a.id) }}">{{ a.nombre }}</a>
+                                {% endfor %}
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>
+                            {% if e.telefono %}<div><i class="bi bi-telephone"></i> {{ e.telefono }}</div>{% endif %}
+                            {% if e.email %}<div><i class="bi bi-envelope"></i> {{ e.email }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {% if e.activo %}<span class="badge bg-success">activo</span>
+                            {% else %}<span class="badge bg-secondary">inactivo</span>{% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.editar_entrenador', entrenador_id=e.id) }}">Editar</a>
+                            <form method="post" action="{{ url_for('admin.eliminar_entrenador', entrenador_id=e.id) }}" class="d-inline"
+                                  onsubmit="return confirm('¿Eliminar este entrenador?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-sm btn-outline-danger">Eliminar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">Sin entrenadores cargados</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

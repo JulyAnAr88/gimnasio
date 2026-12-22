@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% block title %}Inicio - Gimnasio{% endblock %}
+{% block page_title %}Inicio{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="mb-0">Hola, {{ current_user.nombre_visible() }}</h3>
+        <span class="text-muted">Resumen general del gimnasio</span>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('admin.nuevo_miembro') }}">
+        <i class="bi bi-person-plus"></i> Nuevo socio
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="stat-icon"><i class="bi bi-people"></i></span>
+                <div>
+                    <div class="stat-value">{{ total_socios }}</div>
+                    <small class="text-muted">Socios totales</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="stat-icon"><i class="bi bi-patch-check"></i></span>
+                <div>
+                    <div class="stat-value">{{ activos }}</div>
+                    <small class="text-muted">Membresías activas</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="stat-icon"><i class="bi bi-person-plus"></i></span>
+                <div>
+                    <div class="stat-value">{{ nuevos_mes }}</div>
+                    <small class="text-muted">Nuevos este mes</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card accent h-100">
+            <div class="card-body d-flex align-items-center gap-3">
+                <span class="stat-icon"><i class="bi bi-clipboard2-x"></i></span>
+                <div>
+                    <div class="stat-value">{{ pendientes_rutina|length }}</div>
+                    <small class="text-muted">Socios sin rutina</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="card stat-card mb-4" id="rutinas-completas">
+            <div class="card-header bg-white d-flex align-items-center justify-content-between">
+                <strong><i class="bi bi-bell text-warning"></i> Rutinas terminadas - asignar una nueva</strong>
+                <span class="badge bg-warning text-dark">{{ rutinas_completas|length }}</span>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead><tr><th>Socio</th><th>Rutina</th><th>Completada</th><th></th></tr></thead>
+                    <tbody>
+                        {% for r in rutinas_completas %}
+                        <tr>
+                            <td>
+                                {% if r.miembro %}
+                                <a href="{{ url_for('admin.editar_miembro', miembro_id=r.miembro.id) }}">{{ r.miembro.nombre_mostrar or r.miembro.nombre_completo() }}</a>
+                                {% else %}-{% endif %}
+                            </td>
+                            <td>{{ r.nombre }}</td>
+                            <td>{{ r.fecha_completada.strftime('%d/%m/%Y') if r.fecha_completada else '-' }}</td>
+                            <td class="text-end">
+                                {% if r.miembro %}
+                                <a class="btn btn-sm btn-primary" href="{{ url_for('admin.editar_miembro', miembro_id=r.miembro.id) }}">
+                                    Asignar nueva
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">No hay rutinas terminadas por reasignar</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card stat-card mb-4">
+            <div class="card-header bg-white"><strong><i class="bi bi-clipboard2-x"></i> Socios sin rutina asignada</strong></div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead><tr><th>Socio</th><th>Plan</th><th></th></tr></thead>
+                    <tbody>
+                        {% for m in pendientes_rutina[:6] %}
+                        <tr>
+                            <td>{{ m.nombre_mostrar or m.nombre_completo() }}</td>
+                            <td>{{ m.plan.nombre if m.plan else '-' }}</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.editar_miembro', miembro_id=m.id) }}">Asignar rutina</a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">Todos los socios tienen rutina activa</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card stat-card">
+            <div class="card-header bg-white"><strong><i class="bi bi-envelope-exclamation"></i> Recordatorios de vencimiento del mes</strong></div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Socio</th><th>Vence el día</th><th>Fecha envío</th><th>Canal</th></tr></thead>
+                    <tbody>
+                        {% for r in recordatorios %}
+                        <tr>
+                            <td>{{ (r.miembro.nombre_mostrar or r.miembro.nombre_completo()) if r.miembro else '-' }}</td>
+                            <td>{{ r.dia_notificado }}</td>
+                            <td>{{ r.fecha_envio.strftime('%d/%m/%Y') }}</td>
+                            <td>{{ r.canal }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">Sin recordatorios este mes</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card stat-card mb-4">
+            <div class="card-header bg-white"><strong><i class="bi bi-gift"></i> Cumpleaños</strong></div>
+            <div class="card-body">
+                {% if cumple_hoy %}
+                <div class="alert alert-warning mb-3 py-2">
+                    <strong>¡Hoy cumplen años!</strong>
+                    <ul class="mb-0 ps-3">
+                        {% for m in cumple_hoy %}<li>{{ m.nombre_mostrar or m.nombre_completo() }} ({{ m.edad() }})</li>{% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+                <h6 class="text-muted small text-uppercase">Este mes</h6>
+                <ul class="list-unstyled mb-0">
+                    {% for m in cumple_mes %}
+                    <li class="d-flex justify-content-between border-bottom py-1">
+                        <span>{{ m.nombre_mostrar or m.nombre_completo() }}</span>
+                        <span class="text-muted">{{ m.fecha_nacimiento.strftime('%d/%m') }}</span>
+                    </li>
+                    {% else %}
+                    <li class="text-muted">Sin cumpleaños restantes este mes</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <div class="card stat-card">
+            <div class="card-header bg-white"><strong><i class="bi bi-calendar-week"></i> Próximas actividades</strong></div>
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush">
+                    {% for inicio, h in proximas_actividades %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold">{{ h.actividad.nombre }}</div>
+                            <small class="text-muted">{{ h.dia_semana }} {{ h.hora_inicio.strftime('%H:%M') }} - {{ h.hora_fin.strftime('%H:%M') }}</small>
+                        </div>
+                        <span class="badge bg-light text-dark">{{ inicio.strftime('%d/%m') }}</span>
+                    </li>
+                    {% else %}
+                    <li class="list-group-item text-muted">Sin actividades cargadas</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

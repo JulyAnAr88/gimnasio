@@ -1,0 +1,19 @@
+venv/
+.env
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+instance/
+uploads/
+app/static/uploads/
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+*.log
+static/img/
+# Configs locales de deploy (rutas reales del servidor, no se suben)
+deploy/*.local

@@ -1,0 +1,106 @@
+{% macro calendario(grupos, horas, dias, inscriptas=none, es_admin=false,
+                    mover_url='', duracion_url='', csrf='') %}
+{%- set inicio_h = horas[0] -%}
+{%- set total_slots = (horas[-1] + 1 - inicio_h) * 2 -%}
+<div class="cal-envoltorio">
+    <div class="cal-grid calendario-semanal{{ ' es-admin' if es_admin else ' es-socio' }}"
+         style="--slot: {{ '24px' if es_admin else '26px' }}; --total: {{ total_slots }};"
+         {% if es_admin %}data-mover-url="{{ mover_url }}"
+         data-duracion-url="{{ duracion_url }}" data-csrf="{{ csrf }}"{% endif %}>
+        <div class="cal-horas">
+            {% for s in range(total_slots) %}
+            {% set minutos = inicio_h * 60 + s * 30 %}
+            <div class="cal-hora{{ ' media' if minutos % 60 }}"
+                 style="top: calc(var(--slot) * {{ s }})">
+                {{ '%02d:%02d'|format(minutos // 60, minutos % 60) }}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="cal-dias">
+            {% for d in dias %}
+            <div class="cal-dia">
+                <div class="cal-dia-head">{{ d }}</div>
+                <div class="cal-columna" data-dia="{{ d }}"
+                     style="height: calc(var(--slot) * {{ total_slots }})">
+                    {% for item in grupos[d] %}
+                    {% set a = item.actividad %}{% set h = item.horario %}
+                    {%- set ini = h.hora_inicio.hour * 60 + h.hora_inicio.minute - inicio_h * 60 -%}
+                    {%- set dur = h.hora_fin.hour * 60 + h.hora_fin.minute - h.hora_inicio.hour * 60 - h.hora_inicio.minute -%}
+                    {%- set slots = [2, dur // 30]|max -%}
+                    {% if es_admin %}
+                    <div class="cal-chip" draggable="true"
+                         data-horario="{{ h.id }}" data-dia="{{ d }}"
+                         data-inicio="{{ h.hora_inicio.strftime('%H:%M') }}"
+                         data-fin="{{ h.hora_fin.strftime('%H:%M') }}"
+                         title="{{ a.nombre }} · {{ d }} {{ h.hora_inicio.strftime('%H:%M') }}–{{ h.hora_fin.strftime('%H:%M') }} · arrastrá para cambiar de día, o el borde inferior para cambiar la duración"
+                         style="top: calc(var(--slot) * {{ ini // 30 }}); height: calc(var(--slot) * {{ slots }});">
+                        <span class="cal-chip-nombre">{{ a.nombre }}</span>
+                        <small class="cal-chip-hora">{{ h.hora_inicio.strftime('%H:%M') }}–{{ h.hora_fin.strftime('%H:%M') }}</small>
+                        <a class="cal-chip-editar" href="{{ url_for('activities.editar', actividad_id=a.id) }}"
+                           title="Editar actividad"><i class="bi bi-pencil"></i></a>
+                        <span class="cal-chip-resize" title="Arrastrá para cambiar la duración"></span>
+                    </div>
+                    {% else %}
+                    <button type="button" class="cal-chip{{ ' cal-chip-inscripta' if inscriptas and a.id in inscriptas }}"
+                            data-nombre="{{ a.nombre }}" data-dia="{{ d }}"
+                            data-inicio="{{ h.hora_inicio.strftime('%H:%M') }}"
+                            data-fin="{{ h.hora_fin.strftime('%H:%M') }}"
+                            data-entrenador="{{ a.entrenador.nombre_completo() if a.entrenador else '' }}"
+                            data-inscripta="{{ '1' if inscriptas and a.id in inscriptas else '0' }}"
+                            style="top: calc(var(--slot) * {{ ini // 30 }}); height: calc(var(--slot) * {{ slots }});">
+                        <span class="cal-chip-nombre">{{ a.nombre }}</span>
+                    </button>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% if not es_admin %}
+<div class="modal fade modal-cal-detalle" id="cal-detalle" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title" id="cal-detalle-nombre">Actividad</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2"><i class="bi bi-calendar-event"></i> <span id="cal-detalle-dia"></span></div>
+                <div class="mb-2"><i class="bi bi-clock"></i> <span id="cal-detalle-hora"></span></div>
+                <div class="mb-2" id="cal-detalle-entrenador-fila">
+                    <i class="bi bi-person"></i> <span id="cal-detalle-entrenador"></span>
+                </div>
+                <div class="mb-0" id="cal-detalle-inscripta-fila">
+                    <i class="bi bi-check2-circle"></i> <span id="cal-detalle-inscripta"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    const el = document.getElementById('cal-detalle');
+    if (!el || typeof bootstrap === 'undefined') return;
+    const modal = bootstrap.Modal.getOrCreateInstance(el);
+    document.querySelectorAll('.cal-chip[data-nombre]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            document.getElementById('cal-detalle-nombre').textContent = chip.dataset.nombre;
+            document.getElementById('cal-detalle-dia').textContent = chip.dataset.dia;
+            document.getElementById('cal-detalle-hora').textContent =
+                chip.dataset.inicio + ' a ' + chip.dataset.fin;
+            const entrenador = chip.dataset.entrenador;
+            document.getElementById('cal-detalle-entrenador-fila').style.display = entrenador ? '' : 'none';
+            document.getElementById('cal-detalle-entrenador').textContent = entrenador || '';
+            document.getElementById('cal-detalle-inscripta-fila').style.display =
+                chip.dataset.inscripta === '1' ? '' : 'none';
+            document.getElementById('cal-detalle-inscripta').textContent = 'Inscripto';
+            modal.show();
+        });
+    });
+})();
+</script>
+{% endif %}
+{% endmacro %}
